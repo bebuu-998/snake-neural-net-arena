@@ -1,0 +1,778 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Snake Arena · Neon 4 vs Astra 6.3</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070b10;
+      --panel: #0d131b;
+      --panel-2: #121b26;
+      --line: #212e3e;
+      --line-hi: #34475e;
+      --ink: #eef3f8;
+      --dim: #8395aa;
+      --neon4: #3b9eff;
+      --neon4-hi: #60b4ff;
+      --astra: #f8fafc;
+      --astra-dim: #cbd5e1;
+      --red: #f43f5e;
+      --green: #34d399;
+      --font-ui: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: Consolas, "JetBrains Mono", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background:
+        radial-gradient(ellipse at 20% 0%, rgba(59, 158, 255, 0.10), transparent 52%),
+        radial-gradient(ellipse at 80% 0%, rgba(248, 250, 252, 0.06), transparent 52%),
+        var(--bg);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      overflow: hidden;
+    }
+
+    .shell {
+      height: 100vh;
+      max-width: 1580px;
+      margin: 0 auto;
+      padding: 10px 14px 12px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 8px 12px; background: var(--panel);
+      border: 1px solid var(--line); border-radius: 5px; flex-wrap: wrap;
+    }
+
+    .top-left, .top-center, .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand { font-family: var(--font-mono); font-weight: 800; font-size: 14px; letter-spacing: 0.05em; color: var(--ink); margin-right: 4px; }
+
+    .tabs { display: inline-flex; background: #080d14; border: 1px solid var(--line); border-radius: 4px; padding: 2px; gap: 2px; }
+    .tab-btn { background: transparent; border: 0; color: var(--dim); font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 5px 10px; border-radius: 3px; cursor: pointer; }
+    .tab-btn.active { background: #1b2838; color: var(--ink); }
+
+    .chip-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; background: #090e15; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; font-weight: 700; cursor: pointer; user-select: none; color: var(--dim); }
+    .chip-toggle input { display: none; }
+    .chip-dot { width: 8px; height: 8px; border-radius: 50%; opacity: 0.3; }
+    .chip-toggle.on { color: var(--ink); }
+    .chip-toggle.on .chip-dot { opacity: 1; }
+    .chip-toggle.neon4.on { border-color: rgba(59, 158, 255, 0.7); color: var(--neon4-hi); }
+    .chip-toggle.astra.on { border-color: rgba(248, 250, 252, 0.7); color: var(--astra); }
+
+    .sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
+
+    .ctrl-input, .ctrl-select, .btn {
+      font-family: var(--font-mono); font-size: 12px; color: var(--ink);
+      background: #131d29; border: 1px solid var(--line-hi); border-radius: 4px;
+      padding: 5px 9px; height: 30px;
+    }
+    .ctrl-input { width: 68px; text-align: center; }
+    .btn { cursor: pointer; font-weight: 700; transition: background 0.12s, border-color 0.12s; }
+    .btn:hover:not(:disabled) { background: #1b2a3b; border-color: #647c99; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--neon4); color: #05111f; border-color: var(--neon4); }
+    .btn.primary:hover:not(:disabled) { background: var(--neon4-hi); }
+    .btn.white-btn { background: var(--astra); color: #090d14; border-color: var(--astra); }
+    .btn.white-btn:hover:not(:disabled) { background: #e2e8f0; }
+
+    .leader-pill { font-family: var(--font-mono); font-size: 11px; font-weight: 800; padding: 5px 11px; border-radius: 4px; background: #090e15; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+    .leader-pill.neon4 { color: var(--neon4-hi); border-color: rgba(59, 158, 255, 0.6); }
+    .leader-pill.astra { color: var(--astra); border-color: rgba(248, 250, 252, 0.6); }
+
+    .view { display: none; min-height: 0; height: 100%; }
+    .view.active { display: grid; }
+
+    #arenaView { grid-template-columns: 1fr 1fr; gap: 12px; min-height: 0; }
+    .fighter-col { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; display: grid; grid-template-rows: auto minmax(0, 1.38fr) minmax(0, 0.92fr); gap: 9px; min-height: 0; position: relative; }
+    .fighter-col.dimmed { opacity: 0.3; }
+    .fighter-col.neon4 { border-top: 3px solid var(--neon4); }
+    .fighter-col.astra { border-top: 3px solid var(--astra); }
+
+    .fighter-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid #1a2533; }
+    .fighter-id { display: flex; align-items: baseline; gap: 9px; }
+    .fighter-name { font-weight: 900; font-size: 17px; letter-spacing: 0.02em; }
+    .fighter-col.neon4 .fighter-name { color: var(--neon4-hi); }
+    .fighter-col.astra .fighter-name { color: var(--astra); }
+    .fighter-meta { font-family: var(--font-mono); font-size: 11px; color: var(--dim); }
+
+    .state-tag { font-family: var(--font-mono); font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 3px; background: #141f2d; color: var(--dim); letter-spacing: 0.05em; }
+    .state-tag.live-neon4 { background: rgba(59, 158, 255, 0.16); color: var(--neon4-hi); }
+    .state-tag.live-astra { background: rgba(248, 250, 252, 0.14); color: var(--astra); }
+    .state-tag.dead { background: rgba(244, 63, 94, 0.18); color: #fb7185; }
+
+    .playground-row { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 152px; gap: 10px; align-items: stretch; }
+    .board-stage { min-height: 0; display: flex; align-items: center; justify-content: center; background: #080d14; border: 1px solid #1c2836; border-radius: 4px; padding: 6px; overflow: hidden; position: relative; }
+    .board-frame { position: relative; height: 100%; aspect-ratio: 1 / 1; max-width: 100%; display: flex; align-items: center; justify-content: center; }
+    .board-canvas { width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+
+    .result-stamp { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(6, 10, 15, 0.56); z-index: 6; pointer-events: none; }
+    .result-stamp.show { display: flex; }
+
+    .stamp-badge { transform: rotate(-7deg); padding: 10px 18px; border: 4px solid currentColor; border-radius: 6px; background: rgba(7, 11, 16, 0.90); text-align: center; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65); animation: stampPop 0.18s cubic-bezier(0.2, 1.3, 0.4, 1); }
+    @keyframes stampPop { 0% { transform: scale(1.45) rotate(-11deg); opacity: 0; } 100% { transform: scale(1) rotate(-7deg); opacity: 1; } }
+
+    .stamp-badge.lose { color: #ff4d6d; border-color: #ff4d6d; }
+    .stamp-badge.win-neon4 { color: var(--neon4-hi); border-color: var(--neon4); box-shadow: 0 0 24px rgba(59, 158, 255, 0.35), 0 10px 28px rgba(0, 0, 0, 0.65); }
+    .stamp-badge.win-astra { color: #ffffff; border-color: #ffffff; box-shadow: 0 0 24px rgba(255, 255, 255, 0.28), 0 10px 28px rgba(0, 0, 0, 0.65); }
+    .stamp-badge.wait { color: #cbd5e1; border-color: #64748b; }
+
+    .stamp-main { font-family: var(--font-mono); font-size: 20px; font-weight: 900; letter-spacing: 0.08em; line-height: 1.1; text-transform: uppercase; white-space: nowrap; }
+    .stamp-score { font-family: var(--font-mono); font-size: 13px; font-weight: 800; margin-top: 5px; color: #f1f5f9; letter-spacing: 0.05em; }
+
+    .side-stats { display: grid; grid-template-rows: 1.25fr 1fr 1fr; gap: 8px; min-height: 0; }
+    .stat-tile { background: #090e15; border: 1px solid #1e2c3c; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+    .fighter-col.neon4 .stat-tile.score-tile { border-color: rgba(59, 158, 255, 0.55); background: linear-gradient(160deg, rgba(59, 158, 255, 0.12), #090e15 70%); }
+    .fighter-col.astra .stat-tile.score-tile { border-color: rgba(248, 250, 252, 0.5); background: linear-gradient(160deg, rgba(248, 250, 252, 0.10), #090e15 70%); }
+
+    .stat-k { font-family: var(--font-mono); font-size: 11px; font-weight: 800; letter-spacing: 0.1em; color: var(--dim); }
+    .stat-v { font-family: var(--font-mono); font-weight: 900; line-height: 1.05; margin-top: 4px; letter-spacing: -0.02em; }
+    .score-tile .stat-v { font-size: clamp(32px, 3.6vw, 46px); }
+    .fighter-col.neon4 .score-tile .stat-v { color: var(--neon4-hi); }
+    .fighter-col.astra .score-tile .stat-v { color: var(--astra); }
+    .sub-tile .stat-v { font-size: clamp(22px, 2.3vw, 30px); color: var(--ink); }
+
+    .viz-row { min-height: 0; display: grid; grid-template-columns: 1.55fr 1fr; gap: 8px; }
+    .viz-box { min-height: 0; background: #080d14; border: 1px solid #1c2836; border-radius: 4px; position: relative; overflow: hidden; }
+    .viz-label { position: absolute; top: 5px; left: 8px; font-family: var(--font-mono); font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: #6b7f96; pointer-events: none; z-index: 2; }
+    .viz-action { position: absolute; top: 5px; right: 8px; font-family: var(--font-mono); font-size: 10px; font-weight: 800; letter-spacing: 0.06em; pointer-events: none; z-index: 2; }
+    .viz-canvas { width: 100%; height: 100%; display: block; }
+
+    .busy-modal { position: fixed; inset: 0; background: rgba(4, 7, 11, 0.76); display: none; align-items: center; justify-content: center; z-index: 50; }
+    .busy-modal.active { display: flex; }
+    .busy-card { width: 380px; max-width: 90vw; background: var(--panel); border: 1px solid var(--line-hi); border-radius: 5px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65); }
+    .busy-title { font-family: var(--font-mono); font-size: 13px; font-weight: 800; color: var(--neon4-hi); }
+    .busy-track { height: 8px; background: #080d14; border: 1px solid var(--line); overflow: hidden; }
+    .busy-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--neon4), var(--astra)); transition: width 0.1s linear; }
+    .busy-sub { font-family: var(--font-mono); font-size: 11px; color: var(--dim); }
+
+    #benchView { grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 10px; min-height: 0; }
+    .bench-bar, .bench-headline { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .bench-headline { display: grid; grid-template-columns: auto 1fr auto; padding: 10px 14px; gap: 16px; }
+    .winner-title { font-family: var(--font-mono); font-size: 15px; font-weight: 800; }
+    .h2h-bar { height: 18px; background: #080d14; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; display: flex; }
+    .h2h-seg-a { background: var(--neon4); height: 100%; transition: width 0.3s; }
+    .h2h-seg-t { background: #3b4b5e; height: 100%; transition: width 0.3s; }
+    .h2h-seg-c { background: var(--astra); height: 100%; transition: width 0.3s; }
+
+    .bench-charts { min-height: 0; display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px; }
+    .bench-card { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+    .bench-card-head { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 11px; color: var(--dim); }
+    .bench-card-head strong { color: var(--ink); font-size: 12px; }
+    .bench-canvas { width: 100%; flex: 1; min-height: 0; display: block; background: #080d14; border: 1px solid #1c2836; border-radius: 4px; }
+
+    .bench-table-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 12px; }
+    th, td { padding: 7px 12px; text-align: right; border-bottom: 1px solid #182330; }
+    th { background: #090e15; color: var(--dim); font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; }
+    th:first-child, td:first-child { text-align: left; }
+    tr:last-child td { border-bottom: 0; }
+    .col-neon4 { color: var(--neon4-hi); font-weight: 800; }
+    .col-astra { color: var(--astra); font-weight: 800; }
+    .best-cell { text-decoration: underline; text-underline-offset: 3px; }
+
+    @media (max-width: 1040px) {
+      html, body { overflow: auto; }
+      .shell { height: auto; }
+      #arenaView, .bench-charts { grid-template-columns: 1fr; }
+      .fighter-col { min-height: 540px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="top-left">
+        <span class="brand">SNAKE ARENA</span>
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="arena">LIVE ARENA</button>
+          <button class="tab-btn" data-tab="bench">BENCHMARK</button>
+        </div>
+      </div>
+
+      <div class="top-center">
+        <label class="chip-toggle neon4 on" id="chipAnnie">
+          <input type="checkbox" id="chkAnnie" checked />
+          <span class="chip-dot" style="background:var(--neon4)"></span>
+          Neon 4
+        </label>
+        <label class="chip-toggle astra on" id="chipCodex">
+          <input type="checkbox" id="chkCodex" checked />
+          <span class="chip-dot" style="background:var(--astra)"></span>
+          Astra 6.3
+        </label>
+
+        <span class="sep"></span>
+
+        <input type="number" class="ctrl-input" id="trainGamesInput" min="10" max="2000" step="50" value="500" title="Games to train selected models" />
+        <button class="btn white-btn" id="btnTrain">Train</button>
+
+        <span class="sep"></span>
+
+        <button class="btn primary" id="btnStart">Start</button>
+        <button class="btn" id="btnNextRound" title="New round">Next</button>
+        <select class="ctrl-select" id="speedSelect" title="Match speed">
+          <option value="6">6/s</option>
+          <option value="12" selected>12/s</option>
+          <option value="24">24/s</option>
+          <option value="45">45/s</option>
+        </select>
+        <button class="btn" id="btnReset">Reset</button>
+      </div>
+
+      <div class="top-right">
+        <span class="leader-pill" id="leaderPill">ROUND #1 · TIED</span>
+      </div>
+    </header>
+
+    <main class="view active" id="arenaView">
+      <section class="fighter-col neon4" id="colAnnie">
+        <div class="fighter-head">
+          <div class="fighter-id">
+            <span class="fighter-name">NEON 4</span>
+            <span class="fighter-meta" id="metaAnnie">14→32→16→3 · 0g</span>
+          </div>
+          <span class="state-tag" id="tagAnnie">READY</span>
+        </div>
+
+        <div class="playground-row">
+          <div class="board-stage">
+            <div class="board-frame">
+              <canvas class="board-canvas" id="boardAnnie" width="240" height="240"></canvas>
+              <div class="result-stamp" id="stampAnnie">
+                <div class="stamp-badge" id="stampBadgeAnnie">
+                  <div class="stamp-main" id="stampMainAnnie">NEON 4 LOSE</div>
+                  <div class="stamp-score" id="stampScoreAnnie">SCORE: 0</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="side-stats">
+            <div class="stat-tile score-tile"><span class="stat-k">SCORE</span><span class="stat-v" id="scoreAnnie">0</span></div>
+            <div class="stat-tile sub-tile"><span class="stat-k">TIME</span><span class="stat-v" id="timeAnnie">0.0s</span></div>
+            <div class="stat-tile sub-tile"><span class="stat-k">STEPS</span><span class="stat-v" id="stepsAnnie">0</span></div>
+          </div>
+        </div>
+
+        <div class="viz-row">
+          <div class="viz-box"><span class="viz-label">NEURAL NET · 14→32→16→3</span><canvas class="viz-canvas" id="nnAnnie"></canvas></div>
+          <div class="viz-box"><span class="viz-label">DECISION WAVE</span><span class="viz-action" id="waveActAnnie" style="color:var(--neon4-hi)">STRAIGHT</span><canvas class="viz-canvas" id="waveAnnie"></canvas></div>
+        </div>
+      </section>
+
+      <section class="fighter-col astra" id="colCodex">
+        <div class="fighter-head">
+          <div class="fighter-id">
+            <span class="fighter-name">ASTRA 6.3</span>
+            <span class="fighter-meta" id="metaCodex">5→12→3 · 0g</span>
+          </div>
+          <span class="state-tag" id="tagCodex">READY</span>
+        </div>
+
+        <div class="playground-row">
+          <div class="board-stage">
+            <div class="board-frame">
+              <canvas class="board-canvas" id="boardCodex" width="240" height="240"></canvas>
+              <div class="result-stamp" id="stampCodex">
+                <div class="stamp-badge" id="stampBadgeCodex">
+                  <div class="stamp-main" id="stampMainCodex">ASTRA 6.3 LOSE</div>
+                  <div class="stamp-score" id="stampScoreCodex">SCORE: 0</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="side-stats">
+            <div class="stat-tile score-tile"><span class="stat-k">SCORE</span><span class="stat-v" id="scoreCodex">0</span></div>
+            <div class="stat-tile sub-tile"><span class="stat-k">TIME</span><span class="stat-v" id="timeCodex">0.0s</span></div>
+            <div class="stat-tile sub-tile"><span class="stat-k">STEPS</span><span class="stat-v" id="stepsCodex">0</span></div>
+          </div>
+        </div>
+
+        <div class="viz-row">
+          <div class="viz-box"><span class="viz-label">NEURAL NET · 5→12→3</span><canvas class="viz-canvas" id="nnCodex"></canvas></div>
+          <div class="viz-box"><span class="viz-label">DECISION WAVE</span><span class="viz-action" id="waveActCodex" style="color:var(--astra)">STRAIGHT</span><canvas class="viz-canvas" id="waveCodex"></canvas></div>
+        </div>
+      </section>
+    </main>
+
+    <section class="view" id="benchView">
+      <div class="bench-bar">
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--dim);">
+          <strong style="color:var(--ink);">MODEL BENCHMARK</strong> · Identical unseen seeds · Pure trained weights (ε = 0)
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select class="ctrl-select" id="benchGamesSelect">
+            <option value="50" selected>50 Eval Games</option>
+            <option value="100">100 Eval Games</option>
+          </select>
+          <button class="btn primary" id="btnRunBench">Run Benchmark</button>
+        </div>
+      </div>
+
+      <div class="bench-headline">
+        <div class="winner-title" id="benchWinner" style="color:var(--dim);">Train models & click Run Benchmark</div>
+        <div class="h2h-bar">
+          <div class="h2h-seg-a" id="h2hBarA" style="width:50%"></div>
+          <div class="h2h-seg-t" id="h2hBarT" style="width:0%"></div>
+          <div class="h2h-seg-c" id="h2hBarC" style="width:50%"></div>
+        </div>
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--dim);" id="benchH2HText">—</div>
+      </div>
+
+      <div class="bench-charts">
+        <div class="bench-card">
+          <div class="bench-card-head"><strong>LEARNING CURVE (20-GAME AVG SCORE)</strong><span><span style="color:var(--neon4-hi)">■ Neon 4</span> · <span style="color:var(--astra)">■ Astra 6.3</span></span></div>
+          <canvas class="bench-canvas" id="curveCanvas"></canvas>
+        </div>
+        <div class="bench-card">
+          <div class="bench-card-head"><strong>HEAD-TO-HEAD BENCHMARK METRICS</strong><span id="benchSubMeta">Fixed-seed eval</span></div>
+          <canvas class="bench-canvas" id="barsCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="bench-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th><th>Architecture</th><th>Params</th><th>Trained</th><th>Train Time</th>
+              <th>Avg Score</th><th>Median</th><th>Max Score</th><th>Win Rate</th><th>Steps/Apple</th><th>Wall / Self / Idle</th>
+            </tr>
+          </thead>
+          <tbody id="benchTableBody">
+            <tr><td class="col-neon4">Neon 4</td><td>14 → 32 → 16 → 3</td><td>1,059</td><td id="tbGamesA">0</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+            <tr><td class="col-astra">Astra 6.3</td><td>5 → 12 → 3</td><td>111</td><td id="tbGamesC">0</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="busy-modal" id="busyModal">
+    <div class="busy-card">
+      <div class="busy-title" id="busyTitle">Working...</div>
+      <div class="busy-track"><div class="busy-fill" id="busyFill"></div></div>
+      <div class="busy-sub" id="busySub">0 / 0</div>
+    </div>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const ACT_SHORT = ['L', 'S', 'R'];
+    const ACT_FULL = ['LEFT', 'STRAIGHT', 'RIGHT'];
+
+    const tile = 22, rim = 10, arenaSize = 10 * tile + 2 * rim;
+    const terrain = document.createElement('canvas');
+    terrain.width = terrain.height = arenaSize;
+
+    function paintFloor() {
+      const g = terrain.getContext('2d');
+      function box(color, x, y, w, h) { g.fillStyle = color; g.fillRect(x, y, w, h); }
+      let seed = 919;
+      function noise() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
+      box('#0c1915', 0, 0, arenaSize, arenaSize);
+      const stone = ['#535e55', '#49554e', '#58645b', '#4c5850'];
+      for (let edge = 0; edge < 4; edge++) {
+        g.save(); g.translate(arenaSize / 2, arenaSize / 2); g.rotate(Math.PI * edge / 2); g.translate(-arenaSize / 2, -arenaSize / 2);
+        for (let row = 0; row < 2; row++) {
+          const h = row ? 5 : 4, y = row ? 4 : 0;
+          for (let x = row ? 4 : -7; x < arenaSize; x += 17) {
+            box(stone[Math.floor(noise() * 4)], x, y, 16, h);
+            box('#859084', x + 1, y, 13, 1); box('#343f39', x + 2, y + h - 1, 14, 1);
+            box('#6f7b6e', x, y + 1, 1, 2);
+            const chip = x + 3 + Math.floor(noise() * 10); box('#414a43', chip, y + 1, 2, 1);
+          }
+        }
+        g.restore();
+      }
+      box('#30543b', rim - 1, rim - 1, 222, 222);
+      const moss = ['#0c2019', '#0d211a', '#0e221b', '#0e231b'];
+      for (let y = 0; y < 10; y++) {
+        for (let x = 0; x < 10; x++) {
+          const left = rim + x * tile, top = rim + y * tile;
+          box('#10271d', left, top, tile - 1, tile - 1);
+          box(moss[Math.floor(noise() * 4)], left + 1, top + 1, tile - 2, tile - 2);
+          for (let i = 0; i < 12; i++) box(moss[Math.floor(noise() * 4)], left + 2 + Math.floor(noise() * 17), top + 2 + Math.floor(noise() * 17), 2, 1);
+        }
+      }
+    }
+    paintFloor();
+
+    const applePixels = [
+      '          gg ', '      t  gGl ', '      TtgGl  ', '       T     ',
+      '   rrrrTrrr  ', '  rAARRRRRRr ', ' rAWARRRRRRRr', ' rAARRRRRRRRr',
+      ' rRRRRRRRRRRd', ' rRRRRRRRRRdd', '  rRRRRRRRRd ', '  dRRRRRRRdd ',
+      '   drRRRRdd  ', '    dd  dd   '
+    ];
+    const appleInk = { g: '#4d8d38', G: '#76af43', l: '#a0c659', t: '#845332', T: '#5e3827', r: '#c03330', R: '#ed4539', d: '#9e2c2a', A: '#ff9b74', W: '#ffedc1' };
+    const headPixels = [
+      '       hhhhhh       ', '     hhHHHHhhhg     ', '   hhHHheeeghhhgg   ',
+      '  hHHHHeWWKegghgggg ', ' hHHHHheWWKegghhhggg', ' gHHHHhheeeghhgggnng',
+      ' gHHHHHHhhhhhhgggggg', '  gHHHHHhhhhhggggggs', '   ghHHHHhhhgggggss ',
+      '    ghhhhgggggeess  ', '     sggggggeWKss   ', '      sssgggeKKs    ',
+      '        sssssss     '
+    ];
+    const headInk = { H: '#a5d24c', h: '#8fbd40', g: '#719f37', s: '#446c30', e: '#668b32', W: '#fff4bb', K: '#101f18', n: '#385d2c' };
+
+    function stamp(ctx, rows, palette, x, y) {
+      rows.forEach((row, dy) => {
+        for (let dx = 0; dx < row.length; dx++) {
+          const ink = palette[row[dx]];
+          if (ink) { ctx.fillStyle = ink; ctx.fillRect(x + dx, y + dy, 1, 1); }
+        }
+      });
+    }
+
+    function spine(body) {
+      const knots = body.slice().reverse().map(([x, y]) => [rim + (x + 0.5) * tile, rim + (y + 0.5) * tile]);
+      const samples = [];
+      for (let i = 0; i < knots.length - 1; i++) {
+        const a = knots[Math.max(0, i - 1)], b = knots[i], c = knots[i + 1], d = knots[Math.min(knots.length - 1, i + 2)];
+        const dx = (c[0] - b[0]) / tile, dy = (c[1] - b[1]) / tile;
+        for (let j = 0; j < 22; j++) {
+          const t = j / 22, t2 = t * t, t3 = t2 * t;
+          const pt = b.map((v, k) => 0.5 * (2 * v + (-a[k] + c[k]) * t + (2 * a[k] - 5 * v + 4 * c[k] - d[k]) * t2 + (-a[k] + 3 * v - 3 * c[k] + d[k]) * t3));
+          const sway = Math.sin(Math.PI * t) * Math.sin((i + t) * 2.2) * 1.45;
+          samples.push([pt[0] - dy * sway, pt[1] + dx * sway]);
+        }
+      }
+      samples.push(knots[knots.length - 1]);
+      return samples;
+    }
+
+    function drawPixelBoard(ctx, boardState) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(terrain, 0, 0);
+      for (const [fx, fy] of (boardState.fruits || [])) stamp(ctx, applePixels, appleInk, rim + fx * tile + 4, rim + fy * tile + 3);
+      const path = spine(boardState.body);
+      for (let i = 0; i < path.length; i++) {
+        const p = path[i], a = path[Math.max(0, i - 1)], b = path[Math.min(i + 1, path.length - 1)];
+        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+        const radius = 0.6 + 5.6 * Math.min(1, i / (tile * 1.8)) ** 0.78;
+        for (let k = -radius; k <= radius; k += 0.58) {
+          const v = k / radius, light = -v * (ny * 0.8 + nx * 0.55);
+          const seam = (i + 3 * v * v + 1.5 * v) % 9;
+          let color = light < -0.63 ? '#567d30' : light < -0.2 ? '#76a037' : light > 0.66 ? '#bbd95b' : '#93bf43';
+          if (seam < 1.45 && i > 7) color = light < 0 ? '#50792f' : '#749c37';
+          if (seam > 3 && seam < 5.8 && light > 0.22 && light < 0.55) color = '#c0da5d';
+          ctx.fillStyle = color; ctx.fillRect(Math.round(p[0] + nx * k), Math.round(p[1] + ny * k), 2, 2);
+        }
+      }
+      const [hx, hy] = path[path.length - 1];
+      ctx.save(); ctx.translate(hx, hy);
+      if (boardState.direction === 2) ctx.scale(-1, 1);
+      else ctx.rotate(boardState.direction === 3 ? -Math.PI / 2 : boardState.direction * Math.PI / 2);
+      stamp(ctx, headPixels, headInk, -10, -6);
+      ctx.restore();
+    }
+
+    function sizeCanvas(canvas) {
+      const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+      const w = Math.max(120, Math.floor(rect.width)), h = Math.max(90, Math.floor(rect.height));
+      if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function fmtNum(v) { const s = Number(v).toFixed(1); return v >= 0 ? `+${s}` : s; }
+
+    function drawRealNetwork(canvas, model, weights, isBlue) {
+      const { ctx, w, h } = sizeCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+      const layers = model.nn.layers || [], nL = layers.length;
+      if (!nL) return;
+
+      const padL = 34, padR = 58, padTop = 24, padBot = 12, usableW = w - padL - padR, usableH = h - padTop - padBot;
+      const posRGB = isBlue ? '59, 158, 255' : '248, 250, 252', negRGB = '244, 63, 94', accentHex = isBlue ? '#60b4ff' : '#ffffff';
+
+      const coords = [];
+      for (let l = 0; l < nL; l++) {
+        const vals = layers[l], x = padL + (l / (nL - 1)) * usableW, arr = [];
+        for (let i = 0; i < vals.length; i++) {
+          const y = vals.length === 1 ? padTop + usableH / 2 : padTop + (i / (vals.length - 1)) * usableH;
+          arr.push({ x, y, val: vals[i] });
+        }
+        coords.push(arr);
+      }
+
+      if (weights && weights.length === nL - 1) {
+        for (let l = 0; l < nL - 1; l++) {
+          const mat = weights[l], src = coords[l], dst = coords[l + 1], dense = src.length * dst.length > 180;
+          for (let j = 0; j < dst.length; j++) {
+            const row = mat[j]; if (!row) continue;
+            for (let i = 0; i < src.length; i++) {
+              const wt = row[i], sig = src[i].val * wt, mag = Math.abs(sig);
+              if (dense && mag < 0.06 && Math.abs(wt) < 0.38) continue;
+              const isPos = sig !== 0 ? sig > 0 : wt >= 0;
+              const alpha = mag > 0.02 ? Math.min(0.82, 0.1 + mag * 0.48) : Math.min(0.20, 0.04 + Math.abs(wt) * 0.12);
+              ctx.strokeStyle = isPos ? `rgba(${posRGB}, ${alpha.toFixed(2)})` : `rgba(${negRGB}, ${(alpha * 0.85).toFixed(2)})`;
+              ctx.lineWidth = mag > 0.35 ? 1.6 : 0.7;
+              ctx.beginPath(); ctx.moveTo(src[i].x, src[i].y); ctx.lineTo(dst[j].x, dst[j].y); ctx.stroke();
+            }
+          }
+        }
+      }
+
+      for (let l = 0; l < nL; l++) {
+        const arr = coords[l], maxV = Math.max(0.5, ...arr.map(p => Math.abs(p.val)));
+        const isIn = l === 0, isOut = l === nL - 1;
+        const r = isOut ? 6 : arr.length > 20 ? 3 : arr.length > 10 ? 4.1 : 5.2;
+        for (let i = 0; i < arr.length; i++) {
+          const nd = arr[i], norm = Math.min(1, Math.abs(nd.val) / maxV), chosen = isOut && i === model.nn.action;
+          ctx.beginPath(); ctx.arc(nd.x, nd.y, r, 0, Math.PI * 2);
+          if (chosen) { ctx.fillStyle = accentHex; ctx.strokeStyle = isBlue ? '#dbeafe' : '#3b9eff'; ctx.lineWidth = 2; }
+          else {
+            const lit = Math.abs(nd.val) > 0.04;
+            ctx.fillStyle = lit ? (nd.val >= 0 ? `rgba(${posRGB},${(0.24 + norm * 0.72).toFixed(2)})` : `rgba(${negRGB},${(0.24 + norm * 0.72).toFixed(2)})`) : '#111924';
+            ctx.strokeStyle = lit ? (isBlue ? '#7cc4ff' : '#cbd5e1') : '#2a384a'; ctx.lineWidth = 1;
+          }
+          ctx.fill(); ctx.stroke();
+
+          if (isIn) {
+            ctx.font = '600 9px Consolas, monospace'; ctx.textAlign = 'right';
+            ctx.fillStyle = Math.abs(nd.val) > 0.05 ? '#cbd5e1' : '#53657a';
+            ctx.fillText(Number.isInteger(nd.val) ? String(nd.val) : nd.val.toFixed(1), nd.x - r - 4, nd.y + 3);
+          } else if (!isOut && arr.length <= 12) {
+            ctx.font = '600 9px Consolas, monospace'; ctx.textAlign = 'left'; ctx.fillStyle = 'rgba(203,213,225,0.72)';
+            ctx.fillText(nd.val.toFixed(1), nd.x + r + 4, nd.y + 3);
+          } else if (isOut) {
+            ctx.font = chosen ? '800 11px Consolas, monospace' : '600 10px Consolas, monospace';
+            ctx.textAlign = 'left'; ctx.fillStyle = chosen ? accentHex : '#8395aa';
+            ctx.fillText(`${ACT_SHORT[i]} ${fmtNum(nd.val)}`, nd.x + r + 5, nd.y + 3.5);
+          }
+        }
+      }
+    }
+
+    function drawSimpleWave(canvas, waves, isBlue) {
+      const { ctx, w, h } = sizeCanvas(canvas);
+      ctx.clearRect(0, 0, w, h);
+      const padT = 24, padB = 14, padL = 22, padR = 12, plotW = w - padL - padR, plotH = h - padT - padB, midY = padT + plotH / 2;
+
+      ctx.strokeStyle = '#1b2736'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(w - padR, midY); ctx.stroke();
+      ctx.font = '600 9px Consolas, monospace'; ctx.fillStyle = '#5b6f86'; ctx.textAlign = 'right';
+      ctx.fillText('+', padL - 5, padT + 6); ctx.fillText('0', padL - 5, midY + 3); ctx.fillText('-', padL - 5, h - padB);
+      if (!waves || waves.length < 2) return;
+
+      const raw = waves.map(f => Math.max(f[0], f[1], f[2]));
+      const vals = raw.map((v, i) => (raw[Math.max(0, i - 1)] + v * 2 + raw[Math.min(raw.length - 1, i + 1)]) / 4);
+      let maxAbs = 1.0; for (const v of vals) maxAbs = Math.max(maxAbs, Math.abs(v));
+      const n = vals.length;
+      const pts = vals.map((v, i) => ({ x: padL + (i / (n - 1)) * plotW, y: midY - Math.max(-1, Math.min(1, v / maxAbs)) * (plotH * 0.44) }));
+
+      const grad = ctx.createLinearGradient(0, padT, 0, h - padB);
+      if (isBlue) { grad.addColorStop(0, 'rgba(59, 158, 255, 0.34)'); grad.addColorStop(1, 'rgba(59, 158, 255, 0.02)'); }
+      else { grad.addColorStop(0, 'rgba(248, 250, 252, 0.26)'); grad.addColorStop(1, 'rgba(248, 250, 252, 0.02)'); }
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.moveTo(pts[0].x, midY); for (const p of pts) ctx.lineTo(p.x, p.y); ctx.lineTo(pts[pts.length - 1].x, midY); ctx.closePath(); ctx.fill();
+
+      ctx.strokeStyle = isBlue ? '#4da8ff' : '#ffffff'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round';
+      ctx.beginPath(); pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)); ctx.stroke();
+      const last = pts[pts.length - 1];
+      ctx.beginPath(); ctx.arc(last.x, last.y, 3.8, 0, Math.PI * 2); ctx.fillStyle = isBlue ? '#93c5fd' : '#ffffff'; ctx.fill();
+    }
+
+    function updateStamps(state) {
+      const ma = state.models.annie, mc = state.models.codex, bothSelected = ma.selected && mc.selected;
+      const ba = ma.board, bc = mc.board;
+      const setStamp = (cap, show, cls, mainTxt, scoreTxt) => {
+        const wrap = $(`stamp${cap}`); wrap.classList.toggle('show', show); if (!show) return;
+        $(`stampBadge${cap}`).className = `stamp-badge ${cls}`;
+        $(`stampMain${cap}`).textContent = mainTxt; $(`stampScore${cap}`).textContent = scoreTxt;
+      };
+      if (!bothSelected) {
+        setStamp('Annie', ma.selected && ba.done, 'lose', 'NEON 4 LOSE', `SCORE: ${ba.apples}`);
+        setStamp('Codex', mc.selected && bc.done, 'lose', 'ASTRA 6.3 LOSE', `SCORE: ${bc.apples}`);
+        return;
+      }
+      if (ba.done && bc.done) {
+        if (ba.apples > bc.apples) { setStamp('Annie', true, 'win-neon4', 'WINNER', `NEON 4 · SCORE: ${ba.apples}`); setStamp('Codex', true, 'lose', 'ASTRA 6.3 LOSE', `SCORE: ${bc.apples}`); }
+        else if (bc.apples > ba.apples) { setStamp('Codex', true, 'win-astra', 'WINNER', `ASTRA 6.3 · SCORE: ${bc.apples}`); setStamp('Annie', true, 'lose', 'NEON 4 LOSE', `SCORE: ${ba.apples}`); }
+        else { setStamp('Annie', true, 'wait', 'TIE', `SCORE: ${ba.apples}`); setStamp('Codex', true, 'wait', 'TIE', `SCORE: ${bc.apples}`); }
+        return;
+      }
+      if (ba.done && !bc.done) {
+        setStamp('Annie', true, bc.apples >= ba.apples ? 'lose' : 'wait', bc.apples >= ba.apples ? 'NEON 4 LOSE' : 'FINISHED', `SCORE: ${ba.apples}`);
+        setStamp('Codex', false, '', '', ''); return;
+      }
+      if (bc.done && !ba.done) {
+        setStamp('Codex', true, ba.apples >= bc.apples ? 'lose' : 'wait', ba.apples >= bc.apples ? 'ASTRA 6.3 LOSE' : 'FINISHED', `SCORE: ${bc.apples}`);
+        setStamp('Annie', false, '', '', ''); return;
+      }
+      setStamp('Annie', false, '', '', ''); setStamp('Codex', false, '', '', '');
+    }
+
+    function drawLearningCurves(curves) {
+      const { ctx, w, h } = sizeCanvas($('curveCanvas')); ctx.clearRect(0, 0, w, h);
+      const a = curves?.annie || [], c = curves?.codex || [];
+      const padL = 38, padR = 14, padT = 14, padB = 22, pw = w - padL - padR, ph = h - padT - padB;
+      const maxY = Math.max(10, ...a, ...c);
+      ctx.font = '11px Consolas, monospace'; ctx.strokeStyle = '#192431'; ctx.lineWidth = 1; ctx.fillStyle = '#6c8097'; ctx.textAlign = 'right';
+      for (let i = 0; i <= 4; i++) { const y = padT + (i / 4) * ph; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke(); ctx.fillText(String(Math.round(maxY * (1 - i / 4))), padL - 6, y + 4); }
+      if (a.length === 0 && c.length === 0) { ctx.textAlign = 'center'; ctx.fillText('Click Train (500 games) to generate learning curves', w / 2, h / 2); return; }
+      const drawSeries = (arr, color) => {
+        if (arr.length < 2) return;
+        ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.beginPath();
+        for (let i = 0; i < arr.length; i++) { const x = padL + (i / (arr.length - 1)) * pw, y = padT + ph - (arr[i] / maxY) * ph; if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+        ctx.stroke();
+      };
+      drawSeries(c, '#f8fafc'); drawSeries(a, '#3b9eff');
+      ctx.textAlign = 'left'; ctx.fillStyle = '#6c8097'; ctx.fillText('Game 1', padL, h - 6);
+      ctx.textAlign = 'right'; ctx.fillText(`Game ${Math.max(latestState?.models?.annie?.games_trained || 0, latestState?.models?.codex?.games_trained || 0)}`, w - padR, h - 6);
+    }
+
+    function drawBenchmarkBars(bench) {
+      const { ctx, w, h } = sizeCanvas($('barsCanvas')); ctx.clearRect(0, 0, w, h); ctx.font = '11px Consolas, monospace';
+      if (!bench) { ctx.fillStyle = '#6c8097'; ctx.textAlign = 'center'; ctx.fillText('Click "Run Benchmark" for fixed-seed comparison', w / 2, h / 2); return; }
+      const ma = bench.models.annie, mc = bench.models.codex;
+      const rows = [
+        { label: 'Avg Score', a: ma.avg_score, c: mc.avg_score, fmt: v => v.toFixed(1) },
+        { label: 'Median', a: ma.median_score, c: mc.median_score, fmt: v => v.toFixed(1) },
+        { label: 'Max Score', a: ma.max_score, c: mc.max_score, fmt: v => String(v) },
+        { label: 'Win Rate %', a: ma.win_rate, c: mc.win_rate, fmt: v => v.toFixed(0) + '%', max: 100 },
+        { label: 'Apples/100st', a: ma.apples_per_100_steps, c: mc.apples_per_100_steps, fmt: v => v.toFixed(1) },
+      ];
+      const padL = 96, padR = 54, padT = 14, padB = 10, barW = w - padL - padR, rowH = (h - padT - padB) / rows.length;
+      rows.forEach((r, idx) => {
+        const y0 = padT + idx * rowH, maxV = r.max || Math.max(1, r.a, r.c) * 1.12, bh = Math.min(13, rowH * 0.3);
+        ctx.fillStyle = '#97abbf'; ctx.textAlign = 'right'; ctx.fillText(r.label, padL - 10, y0 + rowH * 0.52);
+        const wa = Math.max(2, (r.a / maxV) * barW); ctx.fillStyle = '#3b9eff'; ctx.fillRect(padL, y0 + rowH * 0.18, wa, bh);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#60b4ff'; ctx.fillText(r.fmt(r.a), padL + wa + 6, y0 + rowH * 0.18 + bh - 2);
+        const wc = Math.max(2, (r.c / maxV) * barW); ctx.fillStyle = '#f8fafc'; ctx.fillRect(padL, y0 + rowH * 0.54, wc, bh);
+        ctx.fillStyle = '#f8fafc'; ctx.fillText(r.fmt(r.c), padL + wc + 6, y0 + rowH * 0.54 + bh - 2);
+      });
+    }
+
+    function updateBenchmarkTab(state) {
+      const bench = state.benchmark; drawLearningCurves(state.curves); drawBenchmarkBars(bench);
+      if (!bench) { $('tbGamesA').textContent = state.models.annie.games_trained; $('tbGamesC').textContent = state.models.codex.games_trained; return; }
+      const ma = bench.models.annie, mc = bench.models.codex, h2h = bench.head_to_head, tot = bench.eval_games;
+      const winEl = $('benchWinner');
+      if (bench.winner === 'annie') { winEl.textContent = `WINNER: NEON 4 (+${(ma.avg_score - mc.avg_score).toFixed(1)} avg apples)`; winEl.style.color = 'var(--neon4-hi)'; }
+      else if (bench.winner === 'codex') { winEl.textContent = `WINNER: ASTRA 6.3 (+${(mc.avg_score - ma.avg_score).toFixed(1)} avg apples)`; winEl.style.color = 'var(--astra)'; }
+      else { winEl.textContent = 'HEAD-TO-HEAD TIE'; winEl.style.color = 'var(--ink)'; }
+
+      $('h2hBarA').style.width = `${(h2h.annie_wins / tot) * 100}%`;
+      $('h2hBarT').style.width = `${(h2h.ties / tot) * 100}%`;
+      $('h2hBarC').style.width = `${(h2h.codex_wins / tot) * 100}%`;
+      $('benchH2HText').textContent = `Neon 4 ${h2h.annie_wins}W · ${h2h.ties}T · Astra 6.3 ${h2h.codex_wins}W (${tot} seeds)`;
+      $('benchSubMeta').textContent = `${tot} fixed-seed games · ε = 0`;
+
+      const hi = (v1, v2, lowerBetter = false) => lowerBetter ? (v1 > 0 && (v2 === 0 || v1 < v2)) : v1 > v2;
+      $('benchTableBody').innerHTML = `
+        <tr>
+          <td class="col-neon4">Neon 4</td><td>${ma.arch}</td><td>${ma.params.toLocaleString()}</td><td>${ma.games_trained}</td><td>${ma.train_time_sec}s</td>
+          <td class="${hi(ma.avg_score, mc.avg_score) ? 'col-neon4 best-cell' : ''}">${ma.avg_score.toFixed(2)}</td>
+          <td class="${hi(ma.median_score, mc.median_score) ? 'col-neon4 best-cell' : ''}">${ma.median_score.toFixed(1)}</td>
+          <td class="${hi(ma.max_score, mc.max_score) ? 'col-neon4 best-cell' : ''}">${ma.max_score}</td>
+          <td class="${hi(ma.win_rate, mc.win_rate) ? 'col-neon4 best-cell' : ''}">${ma.win_rate.toFixed(1)}%</td>
+          <td class="${hi(ma.steps_per_apple, mc.steps_per_apple, true) ? 'col-neon4 best-cell' : ''}">${ma.steps_per_apple.toFixed(1)}</td>
+          <td>${ma.deaths.wall}% / ${ma.deaths.self}% / ${ma.deaths.idle}%</td>
+        </tr>
+        <tr>
+          <td class="col-astra">Astra 6.3</td><td>${mc.arch}</td><td>${mc.params.toLocaleString()}</td><td>${mc.games_trained}</td><td>${mc.train_time_sec}s</td>
+          <td class="${hi(mc.avg_score, ma.avg_score) ? 'col-astra best-cell' : ''}">${mc.avg_score.toFixed(2)}</td>
+          <td class="${hi(mc.median_score, ma.median_score) ? 'col-astra best-cell' : ''}">${mc.median_score.toFixed(1)}</td>
+          <td class="${hi(mc.max_score, ma.max_score) ? 'col-astra best-cell' : ''}">${mc.max_score}</td>
+          <td class="${hi(mc.win_rate, ma.win_rate) ? 'col-astra best-cell' : ''}">${mc.win_rate.toFixed(1)}%</td>
+          <td class="${hi(mc.steps_per_apple, ma.steps_per_apple, true) ? 'col-astra best-cell' : ''}">${mc.steps_per_apple.toFixed(1)}</td>
+          <td>${mc.deaths.wall}% / ${mc.deaths.self}% / ${mc.deaths.idle}%</td>
+        </tr>`;
+    }
+
+    let ws = null, latestState = null, cachedWeights = { annie: null, codex: null }, activeTab = 'arena';
+    const ctxBoardA = $('boardAnnie').getContext('2d'), ctxBoardC = $('boardCodex').getContext('2d');
+    function send(obj) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); }
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onclose = () => setTimeout(connect, 1000);
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.type === 'progress') { renderBusy(msg.controls); return; }
+        if (msg.type === 'arena_state') {
+          if (msg.models.annie.weights) cachedWeights.annie = msg.models.annie.weights;
+          if (msg.models.codex.weights) cachedWeights.codex = msg.models.codex.weights;
+          latestState = msg; renderAll(msg);
+        }
+      };
+    }
+
+    function renderBusy(ctrl) {
+      const modal = $('busyModal');
+      if (ctrl && ctrl.busy) {
+        modal.classList.add('active'); $('busyTitle').textContent = ctrl.busy_label || 'Working...';
+        const pct = ctrl.busy_total > 0 ? Math.min(100, Math.round((ctrl.busy_done / ctrl.busy_total) * 100)) : 0;
+        $('busyFill').style.width = `${pct}%`; $('busySub').textContent = `${ctrl.busy_done} / ${ctrl.busy_total} (${pct}%)`;
+      } else modal.classList.remove('active');
+    }
+
+    function renderFighter(key, model, boardCtx, nnCanvas, waveCanvas, isBlue) {
+      const cap = key === 'annie' ? 'Annie' : 'Codex', b = model.board;
+      $(`col${cap}`).classList.toggle('dimmed', !model.selected);
+      $(`meta${cap}`).textContent = `${model.arch_label} · ${model.games_trained}g`;
+      $(`score${cap}`).textContent = b.apples; $(`steps${cap}`).textContent = b.steps;
+      $(`time${cap}`).textContent = `${Number(b.elapsed).toFixed(1)}s`;
+      $(`waveAct${cap}`).textContent = ACT_FULL[model.nn.action] || 'STRAIGHT';
+
+      const tag = $(`tag${cap}`);
+      if (!model.selected) { tag.textContent = 'OFF'; tag.className = 'state-tag'; }
+      else if (b.done) { tag.textContent = b.death_reason ? b.death_reason.toUpperCase() : 'DONE'; tag.className = 'state-tag dead'; }
+      else if (latestState?.controls?.running) { tag.textContent = 'LIVE'; tag.className = `state-tag ${isBlue ? 'live-neon4' : 'live-astra'}`; }
+      else { tag.textContent = 'READY'; tag.className = 'state-tag'; }
+
+      drawPixelBoard(boardCtx, b); drawRealNetwork(nnCanvas, model, cachedWeights[key], isBlue); drawSimpleWave(waveCanvas, model.nn.waves, isBlue);
+    }
+
+    function renderAll(state) {
+      const ctrl = state.controls || {}; renderBusy(ctrl);
+      $('chkAnnie').checked = state.models.annie.selected; $('chipAnnie').classList.toggle('on', state.models.annie.selected);
+      $('chkCodex').checked = state.models.codex.selected; $('chipCodex').classList.toggle('on', state.models.codex.selected);
+      $('btnStart').textContent = ctrl.running ? 'Pause' : 'Start';
+      if (document.activeElement !== $('speedSelect')) $('speedSelect').value = String(ctrl.speed);
+
+      const sa = state.models.annie.board.apples, sc = state.models.codex.board.apples, pill = $('leaderPill');
+      if (sa > sc) { pill.textContent = `R${state.round} · NEON 4 +${sa - sc}`; pill.className = 'leader-pill neon4'; }
+      else if (sc > sa) { pill.textContent = `R${state.round} · ASTRA 6.3 +${sc - sa}`; pill.className = 'leader-pill astra'; }
+      else { pill.textContent = `R${state.round} · TIED (${sa})`; pill.className = 'leader-pill'; }
+
+      if (activeTab === 'arena') {
+        renderFighter('annie', state.models.annie, ctxBoardA, $('nnAnnie'), $('waveAnnie'), true);
+        renderFighter('codex', state.models.codex, ctxBoardC, $('nnCodex'), $('waveCodex'), false);
+        updateStamps(state);
+      } else updateBenchmarkTab(state);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+      activeTab = btn.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+      $('arenaView').classList.toggle('active', activeTab === 'arena');
+      $('benchView').classList.toggle('active', activeTab === 'bench');
+      if (latestState) renderAll(latestState);
+    }));
+    $('chkAnnie').addEventListener('change', (e) => send({ cmd: 'set_selected', id: 'annie', value: e.target.checked }));
+    $('chkCodex').addEventListener('change', (e) => send({ cmd: 'set_selected', id: 'codex', value: e.target.checked }));
+    $('btnTrain').addEventListener('click', () => send({ cmd: 'train', games: Math.max(10, Math.min(2000, Number($('trainGamesInput').value) || 500)) }));
+    $('btnStart').addEventListener('click', () => send({ cmd: 'toggle' }));
+    $('btnNextRound').addEventListener('click', () => send({ cmd: 'next_round' }));
+    $('speedSelect').addEventListener('change', (e) => send({ cmd: 'set_speed', value: Number(e.target.value) }));
+    $('btnReset').addEventListener('click', () => send({ cmd: 'reset' }));
+    $('btnRunBench').addEventListener('click', () => send({ cmd: 'benchmark', games: Number($('benchGamesSelect').value) || 50 }));
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space' && !['INPUT', 'SELECT', 'BUTTON'].includes(document.activeElement.tagName)) { e.preventDefault(); send({ cmd: 'toggle' }); } });
+    window.addEventListener('resize', () => { if (latestState) renderAll(latestState); });
+    connect();
+  </script>
+</body>
+</html>
