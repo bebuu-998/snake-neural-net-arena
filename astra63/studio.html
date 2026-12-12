@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Snake School · PyTorch</title>
+<style>
+:root{color-scheme:dark;--bg:#111712;--panel:#19221b;--line:#38473b;--ink:#e8eedf;--dim:#adbaa8;--lime:#c0f079;--orange:#ff986e}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px "Segoe UI",sans-serif}main{max-width:1220px;margin:auto;padding:24px clamp(14px,3vw,42px)}header,.row,.stats,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.between{justify-content:space-between}header{border-bottom:1px solid var(--line);margin-bottom:22px;padding-bottom:16px}h1,h2,p{margin:0}h1{font:bold clamp(32px,5vw,52px) Georgia,serif;letter-spacing:-2px}h2{font-size:20px;letter-spacing:-.5px}header small,.mono,output,code,dd{font-family:Consolas,monospace}small,.sub,label{color:var(--dim)}.layout{display:grid;grid-template-columns:minmax(300px,.94fr) minmax(360px,1.1fr);gap:20px;align-items:start}.panel{background:var(--panel);border:1px solid var(--line);padding:18px;border-radius:10px}.stats{gap:24px}dl{margin:0}dt{font-size:12px;color:var(--dim)}dd{font-size:22px;margin:2px 0 0}.screen{background:#222e22;border:4px solid #394639;margin:14px auto;width:fit-content}#board{display:block;width:320px;max-width:100%;height:auto;image-rendering:pixelated}.row+.row{margin-top:12px}.controls{margin-top:15px;border-top:1px solid var(--line);padding-top:15px}button,select,input{font:inherit;color:var(--ink);background:#263329;border:1px solid #566559;border-radius:5px;padding:7px 10px}button{cursor:pointer}button:hover{border-color:var(--lime)}button.primary{background:var(--lime);color:#152016;border-color:var(--lime);font-weight:650}input[type=number]{width:95px}#jump{width:100%;accent-color:var(--lime);padding:0}#diagram{width:100%;height:auto;display:block;margin:12px 0 4px}.legend{font-size:12px;color:var(--dim)}.pos{color:var(--lime)}.neg{color:#89c5ff}.formula{margin:13px 0 0;padding:12px;background:#111a14;line-height:1.65;border-radius:6px;overflow-wrap:anywhere;font-size:13px}.sub{font-size:13px;line-height:1.5}.controls p{margin:8px 0}.signal{color:var(--lime)}#error{color:var(--orange)}@media(min-width:1140px){#board{width:400px}}@media(max-width:780px){.layout{grid-template-columns:minmax(0,1fr)}main{max-width:640px}}@media(max-width:400px){#board{width:240px}.panel{padding:12px}}
+:root{--bg:#091a14;--panel:#11251c;--line:#314c3a;--lime:#bbda64}
+body{background:radial-gradient(ellipse at 20% 0%,#192c20,transparent 60%),var(--bg)}
+main{max-width:1400px}h1{font-family:Consolas,monospace;font-weight:900;letter-spacing:-.08em;color:#d6e9b4}
+.panel,.formula,button,select,input{border-radius:2px}.layout{grid-template-columns:minmax(345px,1.18fr) minmax(340px,1fr)}
+.screen{width:100%;margin:14px 0;border:0;background:#0c1c16}
+#board{width:100%;height:auto;image-rendering:pixelated}.stats{justify-content:space-between}
+@media(max-width:820px){.layout{grid-template-columns:minmax(0,1fr)}main{max-width:680px}}
+</style></head><body><main><header><h1>Snake School</h1><small>PyTorch / CPU</small></header><div class="layout">
+<section class="panel"><div class="row between"><h2>Game board</h2><span class="mono signal" id="phase">Connecting…</span></div>
+<div class="screen"><canvas id="board" width="240" height="240" aria-label="Live pixel Snake board"></canvas></div>
+<div class="stats"><dl><dt>Completed games</dt><dd id="games">0</dd></dl><dl><dt>Apples eaten</dt><dd id="apples">0</dd></dl><dl><dt>Reward</dt><dd id="reward">—</dd></dl></div>
+<div class="controls"><div class="row"><button id="play" class="primary">Pause</button><button id="single">One move</button><label>Speed <select id="speed"><option value="1">1 move/s</option><option value="6" selected>6 moves/s</option><option value="24">24 moves/s</option><option value="128">Turbo</option></select></label></div>
+<div class="row"><label>Mode <select id="mode"><option value="train">Learn while playing</option><option value="watch">Watch learned moves</option></select></label></div></div>
+<div class="controls"><h2>Training history</h2><p class="sub">Load a saved game, or enter a higher number to train up to it.</p><input type="range" id="jump" min="0" max="0" value="0" aria-label="Saved training checkpoint"><div class="row"><label>Game <input type="number" id="target" min="0" max="1000000" value="100"></label><button id="go">Go to game</button></div><p class="sub mono" id="history"></p></div></section>
+<section class="panel"><div class="row between"><h2>Inside the network</h2><small class="mono">5 → 12 → 3</small></div><p class="sub">The board shows the position used for this decision.</p>
+<canvas id="diagram" width="620" height="350" aria-label="Five inputs, twelve hidden neurons and three move scores"></canvas>
+<div class="legend"><span class="pos">● Positive weight</span><span class="neg">● Negative weight</span><span>Brighter line = larger weight</span></div>
+<div class="controls"><div class="row between"><h2>Move calculation</h2><span id="decision" class="signal mono"></span></div>
+<p class="sub" id="reason"></p><label>Inspect <select id="neuron" aria-label="Neuron to inspect"></select></label>
+<div class="formula mono" id="math"></div></div><p role="alert" id="error"></p></section></div></main>
+<script>
+const $=id=>document.getElementById(id);
+const names=['Left','Straight','Right'], labels=['Danger L','Danger F','Danger R','Food F/B','Food R/L'];
+const board=$('board').getContext('2d'), graph=$('diagram').getContext('2d');
+const fmt=n=>n.toFixed(3);
+let state,playing=true,destination=null,pending={op:'state'},busy=false;
+const neuron=$('neuron');
+for(let i=0;i<15;i++)neuron.add(new Option(i<12?'Hidden '+(i+1):names[i-12]+' score',i));
+neuron.value=12;
+const tile = 22, rim = 10, arenaSize = 10 * tile + 2 * rim;
+const terrain = document.createElement('canvas');
+terrain.width = terrain.height = arenaSize;
+function paintFloor() {
+  const g = terrain.getContext('2d');
+  function box(color,x,y,w,h) { g.fillStyle=color; g.fillRect(x,y,w,h); }
+  let seed=919;
+  function noise(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
+  box('#0c1915',0,0,arenaSize,arenaSize);
+  const stone=['#535e55','#49554e','#58645b','#4c5850'];
+  for(let edge=0;edge<4;edge++){
+    g.save();g.translate(arenaSize/2,arenaSize/2);g.rotate(Math.PI*edge/2);g.translate(-arenaSize/2,-arenaSize/2);
+    for(let row=0;row<2;row++){
+      const h=row?5:4, y=row?4:0;
+      for(let x=row?4:-7;x<arenaSize;x+=17){
+        box(stone[Math.floor(noise()*4)],x,y,16,h);
+        box('#859084',x+1,y,13,1);box('#343f39',x+2,y+h-1,14,1);
+        box('#6f7b6e',x,y+1,1,2);
+        const chip=x+3+Math.floor(noise()*10);box('#414a43',chip,y+1,2,1);
+      }
+    }
+    g.restore();
+  }
+  box('#30543b',rim-1,rim-1,222,222);
+  const moss=['#0c2019','#0d211a','#0e221b','#0e231b'];
+  for(let y=0;y<10;y++)for(let x=0;x<10;x++){
+    const left=rim+x*tile,top=rim+y*tile;
+    box('#10271d',left,top,tile-1,tile-1);
+    box(moss[Math.floor(noise()*4)],left+1,top+1,tile-2,tile-2);
+    for(let i=0;i<12;i++)box(moss[Math.floor(noise()*4)],left+2+Math.floor(noise()*17),top+2+Math.floor(noise()*17),2,1);
+  }
+}
+paintFloor();
+const applePixels=[
+'          gg ', '      t  gGl ', '      TtgGl  ', '       T     ',
+'   rrrrTrrr  ', '  rAARRRRRRr ', ' rAWARRRRRRRr', ' rAARRRRRRRRr',
+' rRRRRRRRRRRd', ' rRRRRRRRRRdd', '  rRRRRRRRRd ', '  dRRRRRRRdd ',
+'   drRRRRdd  ', '    dd  dd   '];
+const appleInk={g:'#4d8d38',G:'#76af43',l:'#a0c659',t:'#845332',T:'#5e3827',r:'#c03330',R:'#ed4539',d:'#9e2c2a',A:'#ff9b74',W:'#ffedc1'};
+const headPixels=[
+'       hhhhhh       ', '     hhHHHHhhhg     ', '   hhHHheeeghhhgg   ',
+'  hHHHHeWWKegghgggg ', ' hHHHHheWWKegghhhggg', ' gHHHHhheeeghhgggnng',
+' gHHHHHHhhhhhhgggggg', '  gHHHHHhhhhhggggggs', '   ghHHHHhhhgggggss ',
+'    ghhhhgggggeess  ', '     sggggggeWKss   ', '      sssgggeKKs    ',
+'        sssssss     '];
+const headInk={H:'#a5d24c',h:'#8fbd40',g:'#719f37',s:'#446c30',e:'#668b32',W:'#fff4bb',K:'#101f18',n:'#385d2c'};
+function stamp(rows,palette,x,y){
+  rows.forEach((row,dy)=>{for(let dx=0;dx<row.length;dx++){
+    const ink=palette[row[dx]];if(ink){board.fillStyle=ink;board.fillRect(x+dx,y+dy,1,1);}
+  }});
+}
+function spine(body){
+  const knots=body.slice().reverse().map(([x,y])=>[rim+(x+.5)*tile,rim+(y+.5)*tile]);
+  const samples=[];
+  for(let i=0;i<knots.length-1;i++){
+    const a=knots[Math.max(0,i-1)],b=knots[i],c=knots[i+1],d=knots[Math.min(knots.length-1,i+2)];
+    const dx=(c[0]-b[0])/tile,dy=(c[1]-b[1])/tile;
+    for(let j=0;j<22;j++){
+      const t=j/22,t2=t*t,t3=t2*t;
+      const point=b.map((v,k)=>.5*(2*v+(-a[k]+c[k])*t+(2*a[k]-5*v+4*c[k]-d[k])*t2+(-a[k]+3*v-3*c[k]+d[k])*t3));
+      const sway=Math.sin(Math.PI*t)*Math.sin((i+t)*2.2)*1.45;
+      samples.push([point[0]-dy*sway,point[1]+dx*sway]);
+    }
+  }
+  samples.push(knots[knots.length-1]);return samples;
+}
+function drawSnake(s){
+  const path=spine(s.body);
+  for(let i=0;i<path.length;i++){
+    const p=path[i],a=path[Math.max(0,i-1)],b=path[Math.min(i+1,path.length-1)];
+    const dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy)||1;
+    const nx=-dy/length,ny=dx/length;
+    const radius=.6+5.6*Math.min(1,i/(tile*1.8))**.78;
+    for(let k=-radius;k<=radius;k+=.58){
+      const v=k/radius,light=-v*(ny*.8+nx*.55);
+      const seam=(i+3*v*v+1.5*v)%9;
+      let color=light<-.63?'#567d30':light<-.2?'#76a037':light>.66?'#bbd95b':'#93bf43';
+      if(seam<1.45 && i>7)color=light<0?'#50792f':'#749c37';
+      if(seam>3 && seam<5.8 && light>.22 && light<.55)color='#c0da5d';
+      board.fillStyle=color;board.fillRect(Math.round(p[0]+nx*k),Math.round(p[1]+ny*k),2,2);
+    }
+  }
+  const [x,y]=path[path.length-1];
+  board.save();board.translate(x,y);
+  if(s.direction===2)board.scale(-1,1);else board.rotate(s.direction===3?-Math.PI/2:s.direction*Math.PI/2);
+  stamp(headPixels,headInk,-10,-6);board.restore();
+}
+function drawBoard(s){
+  board.drawImage(terrain,0,0);
+  for(const [x,y] of (s.fruits || (s.food?[s.food]:[]))){
+    stamp(applePixels,appleInk,rim+x*tile+4,rim+y*tile+3);
+  }
+  drawSnake(s);
+}
+function diagram(s){
+  const g=graph;g.clearRect(0,0,620,350);g.font='15px Consolas, monospace';
+  const xs=[123,299,466],ys=[5,12,3].map(n=>Array.from({length:n},(_,i)=>38+((i+.5)/n)*296));
+  g.fillStyle='#adbaa8';g.textAlign='center';['INPUTS','TANH','MOVE SCORES'].forEach((v,i)=>g.fillText(v,xs[i],19));
+  [s.w1,s.w2].forEach((layer,k)=>layer.forEach((row,to)=>row.forEach((weight,from)=>{
+    g.beginPath();g.moveTo(xs[k],ys[k][from]);g.lineTo(xs[k+1],ys[k+1][to]);
+    g.strokeStyle=weight>=0?'#c0f079':'#89c5ff';g.globalAlpha=Math.min(.82,.08+Math.abs(weight)*.42);g.stroke();
+  })));
+  g.globalAlpha=1;
+  [s.inputs,s.hidden,s.outputs].forEach((layer,k)=>layer.forEach((v,i)=>{
+    const x=xs[k],y=ys[k][i];g.fillStyle='#233729';g.strokeStyle=k===2&&i===s.action?'#ff986e':'#a5b99c';
+    g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill();g.stroke();
+    g.textAlign=k===0?'right':'left';g.fillStyle='#e8eedf';
+    const txt=k===0?labels[i]+' '+v:k===1?v.toFixed(2):names[i]+' '+fmt(v);
+    const tx=k===0?x-12:x+12;
+    if(k===1){g.fillStyle='#19221b';g.fillRect(tx-1,y-9,50,18);g.fillStyle='#e8eedf';}
+    g.fillText(txt,tx,y+5);
+  }));
+}
+function mathView(){
+  if(!state)return;
+  const i=Number(neuron.value),h=i<12,j=h?i:i-12,s=state;
+  const weights=(h?s.w1:s.w2)[j],bias=(h?s.b1:s.b2)[j],values=h?s.inputs:s.hidden;
+  const terms=weights.map((w,k)=>'('+fmt(w)+' × '+fmt(values[k])+')');
+  $('math').textContent=(h?'tanh(':'')+fmt(bias)+' + '+terms.join(' + ')+(h?')':'')+' ≈ '+fmt((h?s.hidden:s.outputs)[j]);
+}
+function render(s){
+  state=s;drawBoard(s);diagram(s);mathView();
+  $('games').textContent=s.games;$('apples').textContent=s.apples;$('reward').textContent=s.applied?s.reward:'—';
+  $('phase').textContent=destination!==null?'Fast training':!playing?'Paused':s.watch?'Watching':'Learning';
+  $('play').textContent=playing||destination!==null?'Pause':'Play';$('mode').value=s.watch?'watch':'train';
+  $('decision').textContent=names[s.action];$('reason').textContent=(s.applied?(s.explore?'Exploration move':'Highest move score'):'Next highest-scoring move')+(s.ended?' · round ended':'')+'. Values shown before the weight update.';
+  $('jump').max=s.latest;if(document.activeElement!==$('jump'))$('jump').value=s.games;
+  $('history').textContent='Saved games 0–'+s.latest+(destination===null?'':' · training to '+destination);
+}
+function queue(cmd){destination=null;pending=cmd;playing=false;if(state)render(state)}
+$('go').onclick=()=>{const value=$('target').valueAsNumber;if(!$('target').reportValidity()||!Number.isInteger(value))return;playing=false;destination=value;pending=null;if(state)render(state)};
+$('jump').oninput=e=>queue({op:'seek',target:Number(e.target.value)});
+$('single').onclick=()=>queue({op:'step'});
+$('mode').onchange=e=>queue({op:'mode',watch:e.target.value==='watch'});
+$('play').onclick=()=>{if(destination!==null){destination=null;playing=false}else playing=!playing;if(state)render(state)};
+neuron.onchange=mathView;
+async function loop(){
+  const speed=Number($('speed').value);
+  const dest=destination;
+  const cmd=pending || (dest!==null?{op:'seek',target:dest}:playing?{op:'step',steps:speed===128?64:1}:null);
+  pending=null;
+  if(cmd){
+    try{
+      const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cmd)});
+      if(!response.ok)throw Error('Request failed ('+response.status+')');
+      const s=await response.json();if(cmd.op==='seek'&&destination===cmd.target&&s.games===cmd.target)destination=null;
+      $('error').textContent='';render(s);
+    }catch(err){playing=false;destination=null;$('error').textContent='Connection lost. Keep the launcher open and reload this page.';if(state)render(state);}
+  }
+  setTimeout(loop,destination!==null||speed===128?10:!playing?45:Math.round(1000/speed));
+}
+loop();
+</script></body></html>
