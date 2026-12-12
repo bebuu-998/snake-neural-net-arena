@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PIXEL SNAKE // Single PyTorch Neural Network Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #070a0f;
+      --panel: #0d131d;
+      --panel-2: #111927;
+      --border: #233044;
+      --border-hi: #354a68;
+      --text: #e2e8f0;
+      --muted: #7b8da6;
+      --green: #22c55e;
+      --green-hi: #4ade80;
+      --cyan: #38bdf8;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --purple: #a78bfa;
+      --font-pixel: 'Press Start 2P', 'Courier New', monospace;
+      --font-mono: 'JetBrains Mono', Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(34, 197, 94, 0.06), transparent 36%),
+        radial-gradient(circle at 88% 15%, rgba(56, 189, 248, 0.06), transparent 36%);
+    }
+
+    .app {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 12px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--panel);
+      border: 2px solid var(--border);
+      padding: 10px 14px;
+      box-shadow: 0 4px 0 #04060a;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand-icon {
+      width: 28px; height: 28px; background: #0b1610; border: 2px solid var(--green);
+      display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 1fr);
+      padding: 3px; gap: 1px;
+    }
+    .brand-icon span { background: transparent; }
+    .brand-icon .g { background: var(--green); }
+    .brand-icon .r { background: var(--red); }
+
+    .title {
+      font-family: var(--font-pixel); font-size: 13px; letter-spacing: 0.6px;
+      color: var(--green-hi); text-shadow: 0 2px 0 rgba(0, 0, 0, 0.8);
+    }
+
+    .subtitle { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .badges { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 5px 9px;
+      background: var(--panel-2); border: 2px solid var(--border);
+      color: var(--text); letter-spacing: 0.3px;
+    }
+    .badge.cyan { border-color: #1d4d6b; color: var(--cyan); }
+    .badge.green { border-color: #165c32; color: var(--green-hi); }
+    .badge.amber { border-color: #6b4710; color: var(--amber); }
+
+    .status-dot {
+      display: inline-block; width: 8px; height: 8px; margin-right: 6px;
+      background: var(--green); box-shadow: 0 0 8px var(--green);
+    }
+    .status-dot.eval { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+    .status-dot.burst { background: var(--amber); box-shadow: 0 0 8px var(--amber); animation: blink 0.6s infinite; }
+
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+    .main-grid { display: grid; grid-template-columns: 500px minmax(0, 1fr); gap: 12px; align-items: start; }
+    @media (max-width: 1120px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .card { background: var(--panel); border: 2px solid var(--border); box-shadow: 0 4px 0 #04060a; padding: 12px; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 2px solid #182232; }
+    .card-title { font-family: var(--font-pixel); font-size: 10px; color: var(--cyan); letter-spacing: 0.5px; }
+    .card-sub { font-size: 11px; color: var(--muted); }
+    .left-col { display: flex; flex-direction: column; gap: 10px; }
+
+    .hud-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+    .hud-box { background: #090e16; border: 2px solid #1b2638; padding: 7px 8px; text-align: center; }
+    .hud-label { font-size: 9px; color: var(--muted); letter-spacing: 0.5px; margin-bottom: 4px; font-weight: 700; }
+    .hud-val { font-family: var(--font-pixel); font-size: 13px; color: var(--text); }
+    .hud-val.green { color: var(--green-hi); }
+    .hud-val.amber { color: var(--amber); }
+    .hud-val.cyan { color: var(--cyan); }
+
+    .board-wrap { position: relative; background: #05080d; border: 3px solid #26364d; padding: 6px; display: flex; justify-content: center; align-items: center; }
+    #snakeCanvas { width: 456px; height: 456px; max-width: 100%; aspect-ratio: 1 / 1; image-rendering: pixelated; image-rendering: crisp-edges; display: block; background: #0a1017; }
+
+    .burst-overlay { position: absolute; inset: 6px; background: rgba(7, 10, 15, 0.86); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; z-index: 5; }
+    .burst-overlay.active { display: flex; }
+    .burst-title { font-family: var(--font-pixel); font-size: 12px; color: var(--amber); }
+    .progress-track { width: 82%; height: 18px; background: #0f1724; border: 2px solid var(--amber); padding: 2px; }
+    .progress-fill { height: 100%; width: 0%; background: repeating-linear-gradient(90deg, var(--amber) 0px, var(--amber) 10px, #fbbf24 10px, #fbbf24 14px); transition: width 0.12s linear; }
+
+    .controls-stack { display: flex; flex-direction: column; gap: 10px; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 7px 10px;
+      background: #131d2c; color: var(--text); border: 2px solid var(--border-hi);
+      cursor: pointer; transition: transform 0.05s, background 0.12s, border-color 0.12s;
+      user-select: none; flex: 1; text-align: center; white-space: nowrap;
+    }
+    .btn:hover { background: #1a283d; border-color: #4f6b94; }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn.primary { background: #103220; border-color: var(--green); color: var(--green-hi); }
+    .btn.primary:hover { background: #15452b; }
+    .btn.cyan { background: #0e2638; border-color: var(--cyan); color: var(--cyan); }
+    .btn.cyan:hover { background: #14364f; }
+    .btn.amber { background: #332209; border-color: var(--amber); color: #fcd34d; }
+    .btn.amber:hover { background: #472f0d; }
+    .btn.danger { background: #311215; border-color: #b91c1c; color: #fca5a5; }
+    .btn.danger:hover { background: #45181d; }
+
+    .slider-block { background: #090e16; border: 2px solid #1b2638; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .slider-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; }
+    .slider-label { color: var(--muted); font-weight: 700; }
+    .slider-value { color: var(--cyan); font-weight: 700; }
+
+    input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; background: #172233; border: 1px solid #2b3d57; outline: none; cursor: pointer; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 18px; background: var(--green); border: 2px solid #052e16; cursor: pointer; }
+
+    .scrubber-row { display: flex; align-items: center; gap: 6px; }
+    .scrubber-row .btn { flex: 0 0 auto; padding: 5px 8px; font-size: 11px; }
+
+    .right-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .nn-canvas-wrap { position: relative; background: #080c13; border: 2px solid #1b2638; overflow: hidden; }
+    #nnCanvas { width: 100%; height: 365px; display: block; }
+    .nn-tooltip { position: absolute; pointer-events: none; display: none; background: rgba(7, 10, 15, 0.96); border: 2px solid var(--cyan); padding: 6px 9px; font-size: 11px; color: var(--text); z-index: 10; white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6); }
+
+    .nn-legend { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--muted); }
+    .legend-items { display: flex; gap: 12px; flex-wrap: wrap; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+    .swatch { width: 10px; height: 10px; display: inline-block; }
+
+    .math-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px; }
+    @media (max-width: 900px) { .math-grid { grid-template-columns: 1fr; } }
+    .math-box { background: #080c13; border: 2px solid #1b2638; padding: 10px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+    .math-title { font-size: 10px; font-family: var(--font-pixel); color: var(--green-hi); display: flex; justify-content: space-between; align-items: center; }
+    .math-title.amber { color: var(--amber); }
+    .formula-line { font-size: 11px; line-height: 1.55; color: #cbd5e1; background: #0d1420; border: 1px solid #1c2a3f; padding: 7px 8px; overflow-x: auto; white-space: nowrap; }
+
+    .num-pos { color: var(--green-hi); font-weight: 700; }
+    .num-neg { color: #f87171; font-weight: 700; }
+    .num-cyan { color: var(--cyan); font-weight: 700; }
+    .num-amber { color: #fbbf24; font-weight: 700; }
+
+    .q-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .q-card { background: #0d1420; border: 2px solid #1d2b40; padding: 6px 8px; text-align: center; }
+    .q-card.active { border-color: var(--green); background: #0e2418; }
+    .q-card.random { border-color: var(--amber); background: #271b08; }
+    .q-card-name { font-size: 10px; color: var(--muted); font-weight: 700; }
+    .q-card-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+
+    .kv-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .kv { background: #0d1420; border: 1px solid #1c2a3f; padding: 6px 8px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; }
+    .kv span:first-child { color: var(--muted); }
+    .kv span:last-child { font-weight: 700; }
+
+    #chartCanvas { width: 100%; height: 128px; display: block; background: #080c13; border: 2px solid #1b2638; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <span></span><span></span><span></span><span class="r"></span>
+          <span></span><span class="g"></span><span class="g"></span><span></span>
+          <span></span><span class="g"></span><span></span><span></span>
+          <span class="g"></span><span class="g"></span><span></span><span></span>
+        </div>
+        <div>
+          <div class="title">NEON 4 // SINGLE PYTORCH NEURAL NET</div>
+          <div class="subtitle">100% Real PyTorch MLP (14 → 32 → 16 → 3) learning from scratch via Deep Q-Learning</div>
+        </div>
+      </div>
+      <div class="badges">
+        <div class="badge cyan" id="archBadge">1,059 PARAMS</div>
+        <div class="badge" id="torchBadge">PYTORCH</div>
+        <div class="badge green" id="modeBadge"><span class="status-dot" id="statusDot"></span><span id="modeText">CONNECTING...</span></div>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <section class="left-col">
+        <div class="card">
+          <div class="hud-grid">
+            <div class="hud-box"><div class="hud-label">GAMES</div><div class="hud-val cyan" id="hudGames">0</div></div>
+            <div class="hud-box"><div class="hud-label">SCORE</div><div class="hud-val green" id="hudScore">0</div></div>
+            <div class="hud-box"><div class="hud-label">BEST</div><div class="hud-val amber" id="hudBest">0</div></div>
+            <div class="hud-box"><div class="hud-label">AVG (20)</div><div class="hud-val" id="hudAvg">0.0</div></div>
+          </div>
+
+          <div class="board-wrap">
+            <canvas id="snakeCanvas" width="480" height="480"></canvas>
+            <div class="burst-overlay" id="burstOverlay">
+              <div class="burst-title" id="burstTitle">TRAINING PYTORCH NETWORK...</div>
+              <div class="progress-track"><div class="progress-fill" id="burstFill"></div></div>
+              <div class="card-sub" id="burstStats">0 / 0 games</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card controls-stack">
+          <div class="btn-row">
+            <button class="btn primary" id="btnPlayPause">⏸ PAUSE</button>
+            <button class="btn" id="btnStep">⏭ STEP 1</button>
+            <button class="btn cyan" id="btnTrainToggle">● LEARN: ON</button>
+            <button class="btn" id="btnSensors">◎ SENSORS: ON</button>
+            <button class="btn danger" id="btnReset">↺ RESET</button>
+          </div>
+
+          <div class="slider-block">
+            <div class="slider-head"><span class="slider-label">GAME / TRAINING SPEED</span><span class="slider-value" id="speedLabel">12 STEPS/SEC</span></div>
+            <input type="range" id="speedSlider" min="0" max="8" step="1" value="3" />
+          </div>
+
+          <div class="slider-block">
+            <div class="slider-head"><span class="slider-label">LEARNING RATE (PYTORCH ADAM LR)</span><span class="slider-value" id="lrLabel">0.0015</span></div>
+            <input type="range" id="lrSlider" min="0" max="7" step="1" value="3" />
+          </div>
+
+          <div class="slider-block">
+            <div class="slider-head"><span class="slider-label">GAMES LEARNED (REWIND ◀ / ▶ FORWARD)</span><span class="slider-value" id="cpLabel">GAME #0 (1 SNAP)</span></div>
+            <div class="scrubber-row">
+              <button class="btn" id="btnCpPrev" title="Load earlier learned brain">◀ LESS</button>
+              <input type="range" id="cpSlider" min="0" max="0" step="1" value="0" />
+              <button class="btn" id="btnCpNext" title="Load later learned brain">MORE ▶</button>
+            </div>
+            <div class="btn-row" style="margin-top:4px;">
+              <button class="btn amber" data-burst="10">+10 GAMES</button>
+              <button class="btn amber" data-burst="50">+50 GAMES</button>
+              <button class="btn amber" data-burst="100">+100 GAMES</button>
+              <button class="btn amber" data-burst="250">+250 GAMES</button>
+              <button class="btn" id="btnSaveSnap" title="Bookmark current weights">★ SNAP</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="right-col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">LIVE SINGLE NEURAL NETWORK (REAL PYTORCH TENSORS)</div>
+            <div class="card-sub" id="nnHeaderMeta">14 IN → 32 ReLU → 16 ReLU → 3 Q-OUT</div>
+          </div>
+          <div class="nn-canvas-wrap">
+            <canvas id="nnCanvas"></canvas>
+            <div class="nn-tooltip" id="nnTooltip"></div>
+          </div>
+          <div class="nn-legend">
+            <div class="legend-items">
+              <span class="legend-item"><span class="swatch" style="background:#22c55e"></span>Positive Signal (+w·a)</span>
+              <span class="legend-item"><span class="swatch" style="background:#ef4444"></span>Negative Signal (-w·a)</span>
+              <span class="legend-item"><span class="swatch" style="background:#38bdf8"></span>Active ReLU Neuron</span>
+              <span class="legend-item"><span class="swatch" style="background:#f59e0b"></span>Random Explore (ε)</span>
+            </div>
+            <div id="decisionPill">DECISION: —</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">REAL-TIME PYTORCH MATH CALCULATIONS</div>
+            <div class="card-sub" id="updatesMeta">0 GRADIENT UPDATES</div>
+          </div>
+          <div class="math-grid">
+            <div class="math-box">
+              <div class="math-title"><span>FORWARD PASS: Q(s, a) = Σ(wᵢ·hᵢ) + b</span><span id="chosenActionTag">—</span></div>
+              <div class="formula-line" id="forwardFormula">Waiting for PyTorch forward pass...</div>
+              <div class="q-bars" id="qBars">
+                <div class="q-card" id="qCard0"><div class="q-card-name">STRAIGHT</div><div class="q-card-val" id="qVal0">0.000</div></div>
+                <div class="q-card" id="qCard1"><div class="q-card-name">TURN RGT</div><div class="q-card-val" id="qVal1">0.000</div></div>
+                <div class="q-card" id="qCard2"><div class="q-card-name">TURN LFT</div><div class="q-card-val" id="qVal2">0.000</div></div>
+              </div>
+            </div>
+
+            <div class="math-box">
+              <div class="math-title amber"><span>LEARNING STEP: BELLMAN + BACKPROP</span><span id="epsTag">ε = 85%</span></div>
+              <div class="formula-line" id="bellmanFormula">Q_target = r + γ·max(Q')</div>
+              <div class="kv-grid">
+                <div class="kv"><span>Huber Loss</span><span class="num-amber" id="statLoss">0.00000</span></div>
+                <div class="kv"><span>Grad ‖∇W‖</span><span class="num-cyan" id="statGrad">0.0000</span></div>
+                <div class="kv"><span>Weight ‖W‖</span><span class="num-pos" id="statWnorm">0.0000</span></div>
+                <div class="kv"><span>Last Reward</span><span id="statReward">0.00</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">LEARNING CURVE (SCORE PER GAME)</div>
+            <div class="card-sub" id="chartMeta">Score (cyan) vs 20-Game Avg (green)</div>
+          </div>
+          <canvas id="chartCanvas"></canvas>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const SPEED_STEPS = [1, 3, 6, 12, 24, 45, 100, 250, 500];
+    const SPEED_LABELS = [
+      '1 STEP/S (MATH SLOW-MO)', '3 STEPS/S (INSPECT)', '6 STEPS/S (CHILL)',
+      '12 STEPS/S (CLASSIC)', '24 STEPS/S (FAST)', '45 STEPS/S (ARCADE)',
+      '100 STEPS/S (FAST TRAIN)', '250 STEPS/S (TURBO)', '500 STEPS/S (MAX TURBO)'
+    ];
+    const LR_STEPS = [0.0001, 0.0003, 0.0007, 0.0015, 0.003, 0.005, 0.008, 0.015];
+
+    let ws = null, latestState = null, cachedWeights = null, showSensors = true;
+    let particles = [], crashFlash = 0, appleAnimTick = 0, checkpoints = [], nnNodes = [];
+
+    const snakeCanvas = document.getElementById('snakeCanvas');
+    const sctx = snakeCanvas.getContext('2d');
+    const nnCanvas = document.getElementById('nnCanvas');
+    const nctx = nnCanvas.getContext('2d');
+    const chartCanvas = document.getElementById('chartCanvas');
+    const cctx = chartCanvas.getContext('2d');
+    const nnTooltip = document.getElementById('nnTooltip');
+
+    const hudGames = document.getElementById('hudGames');
+    const hudScore = document.getElementById('hudScore');
+    const hudBest = document.getElementById('hudBest');
+    const hudAvg = document.getElementById('hudAvg');
+    const archBadge = document.getElementById('archBadge');
+    const torchBadge = document.getElementById('torchBadge');
+    const modeText = document.getElementById('modeText');
+    const statusDot = document.getElementById('statusDot');
+    const btnPlayPause = document.getElementById('btnPlayPause');
+    const btnStep = document.getElementById('btnStep');
+    const btnTrainToggle = document.getElementById('btnTrainToggle');
+    const btnSensors = document.getElementById('btnSensors');
+    const btnReset = document.getElementById('btnReset');
+    const btnCpPrev = document.getElementById('btnCpPrev');
+    const btnCpNext = document.getElementById('btnCpNext');
+    const btnSaveSnap = document.getElementById('btnSaveSnap');
+    const speedSlider = document.getElementById('speedSlider');
+    const speedLabel = document.getElementById('speedLabel');
+    const lrSlider = document.getElementById('lrSlider');
+    const lrLabel = document.getElementById('lrLabel');
+    const cpSlider = document.getElementById('cpSlider');
+    const cpLabel = document.getElementById('cpLabel');
+    const burstOverlay = document.getElementById('burstOverlay');
+    const burstTitle = document.getElementById('burstTitle');
+    const burstFill = document.getElementById('burstFill');
+    const burstStats = document.getElementById('burstStats');
+    const forwardFormula = document.getElementById('forwardFormula');
+    const bellmanFormula = document.getElementById('bellmanFormula');
+    const chosenActionTag = document.getElementById('chosenActionTag');
+    const epsTag = document.getElementById('epsTag');
+    const statLoss = document.getElementById('statLoss');
+    const statGrad = document.getElementById('statGrad');
+    const statWnorm = document.getElementById('statWnorm');
+    const statReward = document.getElementById('statReward');
+    const updatesMeta = document.getElementById('updatesMeta');
+    const decisionPill = document.getElementById('decisionPill');
+
+    function sendCmd(obj) {
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+    }
+
+    function connectWS() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onopen = () => { modeText.textContent = 'CONNECTED'; };
+      ws.onclose = () => { modeText.textContent = 'RECONNECTING...'; setTimeout(connectWS, 1200); };
+      ws.onmessage = (evt) => {
+        const msg = JSON.parse(evt.data);
+        if (msg.type === 'burst_status') { updateBurstUI(msg); return; }
+        if (msg.type === 'state') {
+          if (msg.weights) cachedWeights = msg.weights;
+          handleStateUpdate(msg);
+        }
+      };
+    }
+
+    function updateBurstUI(msg) {
+      const c = msg.controls || {};
+      if (c.burst_in_progress) {
+        burstOverlay.classList.add('active');
+        const pct = c.burst_total > 0 ? Math.min(100, Math.round((c.burst_done / c.burst_total) * 100)) : 0;
+        burstFill.style.width = `${pct}%`;
+        burstTitle.textContent = `TRAINING +${c.burst_total} GAMES IN PYTORCH...`;
+        burstStats.textContent = `${c.burst_done} / ${c.burst_total} games · Total: ${msg.games_trained ?? '—'} · Best: ${msg.best_score ?? '—'} · Avg(20): ${msg.avg_20 ?? '—'}`;
+        statusDot.className = 'status-dot burst';
+        modeText.textContent = `BURST ${pct}%`;
+      } else {
+        burstOverlay.classList.remove('active');
+      }
+    }
+
+    function spawnAppleParticles(gx, gy, gridSize) {
+      const tile = snakeCanvas.width / gridSize;
+      const cx = gx * tile + tile / 2, cy = gy * tile + tile / 2;
+      const colors = ['#ef4444', '#fbbf24', '#4ade80', '#ffffff'];
+      for (let i = 0; i < 12; i++) {
+        const ang = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.3;
+        const spd = 1.5 + Math.random() * 2.8;
+        particles.push({ x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 14 + Math.floor(Math.random() * 8), color: colors[i % colors.length], size: 4 });
+      }
+    }
+
+    function handleStateUpdate(state) {
+      const prev = latestState;
+      latestState = state;
+      if (state.game.event === 'APPLE' && (!prev || state.game.score > prev.game.score)) {
+        const head = state.game.snake[0];
+        if (head) spawnAppleParticles(head[0], head[1], state.game.grid_size);
+      } else if (state.game.event && state.game.event.startsWith('CRASH')) {
+        crashFlash = 7;
+      }
+
+      const st = state.stats, ctrl = state.controls;
+      hudGames.textContent = st.games_trained;
+      hudScore.textContent = state.game.score;
+      hudBest.textContent = st.best_score;
+      hudAvg.textContent = Number(st.avg_20).toFixed(1);
+      archBadge.textContent = `${st.param_count.toLocaleString()} PARAMS`;
+      torchBadge.textContent = `PYTORCH ${st.pytorch_version}`;
+
+      burstOverlay.classList.toggle('active', !!ctrl.burst_in_progress);
+      if (!ctrl.burst_in_progress) {
+        if (!ctrl.running) { statusDot.className = 'status-dot eval'; modeText.textContent = 'PAUSED'; }
+        else if (ctrl.train_enabled) { statusDot.className = 'status-dot'; modeText.textContent = 'LEARNING LIVE'; }
+        else { statusDot.className = 'status-dot eval'; modeText.textContent = 'EVAL (FROZEN BRAIN)'; }
+      }
+
+      btnPlayPause.textContent = ctrl.running ? '⏸ PAUSE' : '▶ PLAY';
+      btnPlayPause.className = ctrl.running ? 'btn primary' : 'btn amber';
+      btnTrainToggle.textContent = ctrl.train_enabled ? '● LEARN: ON' : '○ EVAL ONLY';
+      btnTrainToggle.className = ctrl.train_enabled ? 'btn cyan' : 'btn';
+
+      const spIdx = SPEED_STEPS.reduce((best, val, idx) => Math.abs(val - ctrl.speed) < Math.abs(SPEED_STEPS[best] - ctrl.speed) ? idx : best, 0);
+      if (document.activeElement !== speedSlider) speedSlider.value = spIdx;
+      speedLabel.textContent = SPEED_LABELS[spIdx];
+
+      const lrIdx = LR_STEPS.reduce((best, val, idx) => Math.abs(val - st.lr) < Math.abs(LR_STEPS[best] - st.lr) ? idx : best, 0);
+      if (document.activeElement !== lrSlider) lrSlider.value = lrIdx;
+      lrLabel.textContent = st.lr.toFixed(4);
+
+      checkpoints = state.checkpoints || [];
+      cpSlider.max = Math.max(0, checkpoints.length - 1);
+      let activeIdx = checkpoints.findIndex(c => c.games === st.active_checkpoint);
+      if (activeIdx < 0) activeIdx = checkpoints.length - 1;
+      if (document.activeElement !== cpSlider && activeIdx >= 0) cpSlider.value = activeIdx;
+      const activeCp = checkpoints[activeIdx];
+      cpLabel.textContent = activeCp ? `GAME #${activeCp.games} (AVG ${activeCp.avg_score} · ${checkpoints.length} SNAPS)` : `GAME #${st.games_trained}`;
+      btnCpPrev.disabled = activeIdx <= 0;
+      btnCpNext.disabled = activeIdx >= checkpoints.length - 1;
+
+      updateMathInspector(state);
+      drawSnakeBoard();
+      drawNeuralNetwork();
+      drawChart();
+    }
+
+    function fmtSigned(v, dec = 3) { const s = Number(v).toFixed(dec); return v >= 0 ? `+${s}` : s; }
+
+    function updateMathInspector(state) {
+      const nn = state.nn, st = state.stats, mt = nn.math_trace || {};
+      updatesMeta.textContent = `${st.total_updates.toLocaleString()} GRADIENT UPDATES`;
+      epsTag.textContent = state.controls.train_enabled ? `ε = ${(st.epsilon * 100).toFixed(1)}%` : `ε = 0.0% (PURE NN)`;
+
+      for (let i = 0; i < 3; i++) {
+        const card = document.getElementById(`qCard${i}`), valEl = document.getElementById(`qVal${i}`);
+        const qv = nn.q_values[i] ?? 0;
+        valEl.textContent = fmtSigned(qv, 3);
+        valEl.className = `q-card-val ${qv >= 0 ? 'num-pos' : 'num-neg'}`;
+        card.className = 'q-card';
+        if (i === nn.chosen_action) card.classList.add(nn.was_random ? 'random' : 'active');
+      }
+
+      const actionName = nn.action_labels[nn.chosen_action] || '—';
+      chosenActionTag.textContent = nn.was_random ? `${actionName} (EXPLORE)` : `${actionName} (ARGMAX)`;
+      decisionPill.innerHTML = nn.was_random
+        ? `MOVE: <span class="num-amber">${actionName} (RANDOM ε)</span>`
+        : `MOVE: <span class="num-pos">${actionName} (Q=${fmtSigned(nn.q_values[nn.chosen_action] ?? 0, 3)})</span>`;
+
+      if (mt.top_terms && mt.top_terms.length) {
+        const termsHtml = mt.top_terms.map(t => {
+          const wCls = t.w >= 0 ? 'num-pos' : 'num-neg';
+          return `(<span class="${wCls}">${fmtSigned(t.w, 2)}</span>×<span class="num-cyan">${t.h.toFixed(2)}</span>)`;
+        }).join(' + ');
+        const bCls = mt.bias >= 0 ? 'num-pos' : 'num-neg';
+        const qCls = mt.q_out >= 0 ? 'num-pos' : 'num-neg';
+        forwardFormula.innerHTML = `Q(${mt.action_label}) = ${termsHtml} + … + b(<span class="${bCls}">${fmtSigned(mt.bias, 3)}</span>) = <span class="${qCls}">${fmtSigned(mt.q_out, 3)}</span>`;
+      }
+
+      const bm = mt.bellman;
+      if (bm) {
+        const rCls = bm.reward >= 0 ? 'num-pos' : 'num-neg';
+        bellmanFormula.innerHTML = `Q_target = <span class="${rCls}">${fmtSigned(bm.reward, 2)}</span> + ${bm.gamma}·max(Q') = <span class="num-cyan">${fmtSigned(bm.q_target, 3)}</span> | δ = <span class="num-amber">${fmtSigned(bm.td_error, 3)}</span>`;
+        statReward.textContent = fmtSigned(bm.reward, 2);
+        statReward.className = bm.reward >= 0 ? 'num-pos' : 'num-neg';
+      }
+      statLoss.textContent = Number(st.loss).toFixed(5);
+      statGrad.textContent = Number(st.grad_norm).toFixed(4);
+      statWnorm.textContent = Number(st.weight_norm).toFixed(3);
+    }
+
+    function drawSnakeBoard() {
+      if (!latestState) return;
+      const g = latestState.game, gs = g.grid_size, W = snakeCanvas.width, tile = W / gs, p = tile / 6;
+      sctx.imageSmoothingEnabled = false;
+
+      for (let y = 0; y < gs; y++) {
+        for (let x = 0; x < gs; x++) {
+          sctx.fillStyle = (x + y) % 2 === 0 ? '#0b121a' : '#0f1823';
+          sctx.fillRect(x * tile, y * tile, tile, tile);
+          sctx.fillStyle = 'rgba(255,255,255,0.025)';
+          sctx.fillRect(x * tile, y * tile, 2, 2);
+        }
+      }
+
+      if (showSensors && g.snake.length > 0 && latestState.nn.inputs.length >= 14) {
+        const [hx, hy] = g.snake[0], inp = latestState.nn.inputs;
+        const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]], d = g.direction;
+        const relDirs = [d, (d + 1) % 4, (d + 3) % 4];
+        const dangers = [inp[0], inp[1], inp[2]], spaces = [inp[11], inp[12], inp[13]];
+        const [ax, ay] = g.apple;
+        sctx.strokeStyle = 'rgba(239, 68, 68, 0.22)'; sctx.lineWidth = 2; sctx.setLineDash([4, 4]);
+        sctx.beginPath(); sctx.moveTo(hx * tile + tile / 2, hy * tile + tile / 2); sctx.lineTo(ax * tile + tile / 2, ay * tile + tile / 2); sctx.stroke(); sctx.setLineDash([]);
+
+        for (let i = 0; i < 3; i++) {
+          const [dx, dy] = dirs[relDirs[i]], nx = hx + dx, ny = hy + dy;
+          if (nx < 0 || nx >= gs || ny < 0 || ny >= gs) continue;
+          if (dangers[i] > 0.5) {
+            sctx.fillStyle = 'rgba(239, 68, 68, 0.28)'; sctx.fillRect(nx * tile + 2, ny * tile + 2, tile - 4, tile - 4);
+            sctx.fillStyle = '#f87171';
+            sctx.fillRect(nx * tile + tile / 2 - 4, ny * tile + tile / 2 - 4, 3, 3);
+            sctx.fillRect(nx * tile + tile / 2 + 1, ny * tile + tile / 2 - 4, 3, 3);
+            sctx.fillRect(nx * tile + tile / 2 - 1, ny * tile + tile / 2 - 1, 3, 3);
+            sctx.fillRect(nx * tile + tile / 2 - 4, ny * tile + tile / 2 + 1, 3, 3);
+            sctx.fillRect(nx * tile + tile / 2 + 1, ny * tile + tile / 2 + 1, 3, 3);
+          } else {
+            const alpha = 0.08 + spaces[i] * 0.24;
+            sctx.fillStyle = `rgba(56, 189, 248, ${alpha.toFixed(2)})`;
+            sctx.fillRect(nx * tile + 4, ny * tile + 4, tile - 8, tile - 8);
+          }
+        }
+      }
+
+      const [ax, ay] = g.apple, bob = Math.sin(appleAnimTick * 0.14) > 0 ? 0 : -1, ox = ax * tile, oy = ay * tile + bob;
+      sctx.fillStyle = 'rgba(0,0,0,0.45)'; sctx.fillRect(ox + p * 1.2, oy + p * 5.2, p * 3.6, p * 0.8);
+      sctx.fillStyle = '#b91c1c'; sctx.fillRect(ox + p * 1, oy + p * 2, p * 4, p * 3); sctx.fillRect(ox + p * 1.5, oy + p * 1.5, p * 3, p * 4);
+      sctx.fillStyle = '#ef4444'; sctx.fillRect(ox + p * 1.4, oy + p * 2, p * 3.2, p * 2.6);
+      sctx.fillStyle = '#fecaca'; sctx.fillRect(ox + p * 1.8, oy + p * 2.2, p * 0.9, p * 0.9);
+      sctx.fillStyle = '#92400e'; sctx.fillRect(ox + p * 2.7, oy + p * 0.7, p * 0.6, p * 1.0);
+      sctx.fillStyle = '#4ade80'; sctx.fillRect(ox + p * 3.3, oy + p * 0.7, p * 1.3, p * 0.8);
+
+      const snake = g.snake, len = snake.length;
+      for (let i = len - 1; i >= 0; i--) {
+        const [sx, sy] = snake[i], x0 = sx * tile, y0 = sy * tile;
+        const inset = i === len - 1 ? 4 : i === 0 ? 1 : 2, t = len > 1 ? i / (len - 1) : 0;
+        const gCh = Math.round(220 - t * 85), rCh = Math.round(45 - t * 25), bCh = Math.round(98 + t * 20);
+        const bodyCol = `rgb(${rCh}, ${gCh}, ${bCh})`;
+        const edgeCol = `rgb(${Math.max(8, rCh - 25)}, ${Math.max(60, gCh - 65)}, ${Math.max(20, bCh - 35)})`;
+        const hiCol = `rgb(${Math.min(255, rCh + 55)}, ${Math.min(255, gCh + 35)}, ${Math.min(255, bCh + 35)})`;
+
+        if (i < len - 1) {
+          const [px, py] = snake[i + 1], dx = px - sx, dy = py - sy;
+          sctx.fillStyle = edgeCol;
+          if (dx === 1) sctx.fillRect(x0 + tile - 4, y0 + inset, 8, tile - inset * 2);
+          if (dx === -1) sctx.fillRect(x0 - 4, y0 + inset, 8, tile - inset * 2);
+          if (dy === 1) sctx.fillRect(x0 + inset, y0 + tile - 4, tile - inset * 2, 8);
+          if (dy === -1) sctx.fillRect(x0 + inset, y0 - 4, tile - inset * 2, 8);
+        }
+        sctx.fillStyle = edgeCol; sctx.fillRect(x0 + inset, y0 + inset, tile - inset * 2, tile - inset * 2);
+        sctx.fillStyle = bodyCol; sctx.fillRect(x0 + inset + 2, y0 + inset + 2, tile - (inset + 2) * 2, tile - (inset + 2) * 2);
+        if (i > 0) { sctx.fillStyle = hiCol; sctx.fillRect(x0 + inset + 4, y0 + inset + 4, 4, 4); }
+        if (i === 0) {
+          sctx.fillStyle = '#86efac'; sctx.fillRect(x0 + 4, y0 + 4, tile - 8, 3);
+          const dir = g.direction;
+          let e1, e2, pOff;
+          if (dir === 0) { e1 = [x0 + 5, y0 + 5]; e2 = [x0 + tile - 11, y0 + 5]; pOff = [1, 0]; }
+          else if (dir === 1) { e1 = [x0 + tile - 11, y0 + 5]; e2 = [x0 + tile - 11, y0 + tile - 11]; pOff = [2, 1]; }
+          else if (dir === 2) { e1 = [x0 + 5, y0 + tile - 11]; e2 = [x0 + tile - 11, y0 + tile - 11]; pOff = [1, 2]; }
+          else { e1 = [x0 + 5, y0 + 5]; e2 = [x0 + 5, y0 + tile - 11]; pOff = [0, 1]; }
+          for (const [ex, ey] of [e1, e2]) {
+            sctx.fillStyle = '#f8fafc'; sctx.fillRect(ex, ey, 6, 6);
+            sctx.fillStyle = '#090d14'; sctx.fillRect(ex + pOff[0], ey + pOff[1], 3, 3);
+          }
+          const dist = Math.abs(sx - ax) + Math.abs(sy - ay);
+          if (dist <= 3 && appleAnimTick % 8 < 5) {
+            sctx.fillStyle = '#f43f5e';
+            if (dir === 0) sctx.fillRect(x0 + tile / 2 - 2, y0 - 5, 4, 6);
+            if (dir === 1) sctx.fillRect(x0 + tile - 1, y0 + tile / 2 - 2, 6, 4);
+            if (dir === 2) sctx.fillRect(x0 + tile / 2 - 2, y0 + tile - 1, 4, 6);
+            if (dir === 3) sctx.fillRect(x0 - 5, y0 + tile / 2 - 2, 6, 4);
+          }
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        sctx.fillStyle = pt.color; sctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+        pt.x += pt.vx; pt.y += pt.vy; pt.life--;
+        if (pt.life <= 0) particles.splice(i, 1);
+      }
+      if (crashFlash > 0) { sctx.fillStyle = `rgba(239, 68, 68, ${(crashFlash / 22).toFixed(2)})`; sctx.fillRect(0, 0, W, W); crashFlash--; }
+    }
+
+    function drawNeuralNetwork() {
+      if (!latestState) return;
+      const dpr = window.devicePixelRatio || 1, rect = nnCanvas.getBoundingClientRect();
+      const W = Math.max(400, Math.floor(rect.width)), H = Math.max(300, Math.floor(rect.height));
+      if (nnCanvas.width !== W * dpr || nnCanvas.height !== H * dpr) { nnCanvas.width = W * dpr; nnCanvas.height = H * dpr; }
+      nctx.setTransform(dpr, 0, 0, dpr, 0, 0); nctx.clearRect(0, 0, W, H);
+
+      const nn = latestState.nn, layers = [nn.inputs, nn.h1, nn.h2, nn.q_values];
+      const layerNames = ['INPUT [14]', 'FC1·ReLU [32]', 'FC2·ReLU [16]', 'Q-OUT [3]'];
+      const xs = [W * 0.16, W * 0.42, W * 0.66, W * 0.85], padTop = 30, padBot = 16, usableH = H - padTop - padBot;
+
+      const coords = []; nnNodes = [];
+      for (let l = 0; l < 4; l++) {
+        const vals = layers[l] || [], n = vals.length, arr = [];
+        for (let i = 0; i < n; i++) {
+          const y = n === 1 ? padTop + usableH / 2 : padTop + (i / (n - 1)) * usableH;
+          const pt = { x: xs[l], y, val: vals[i] ?? 0, layer: l, idx: i };
+          arr.push(pt); nnNodes.push(pt);
+        }
+        coords.push(arr);
+      }
+
+      nctx.font = '700 10px "JetBrains Mono", monospace'; nctx.textAlign = 'center'; nctx.fillStyle = '#64748b';
+      for (let l = 0; l < 4; l++) nctx.fillText(layerNames[l], xs[l], 15);
+
+      if (cachedWeights) {
+        const mats = [cachedWeights.fc1, cachedWeights.fc2, cachedWeights.fc3];
+        for (let l = 0; l < 3; l++) {
+          const mat = mats[l], src = coords[l], dst = coords[l + 1];
+          if (!mat) continue;
+          for (let j = 0; j < dst.length; j++) {
+            const row = mat[j]; if (!row) continue;
+            for (let i = 0; i < src.length; i++) {
+              const w = row[i], act = src[i].val, signal = act * w, mag = Math.abs(signal);
+              if (l === 1 && mag < 0.08 && Math.abs(w) < 0.35) continue;
+              if (l === 0 && mag < 0.05 && Math.abs(w) < 0.35) continue;
+              const isPos = signal !== 0 ? signal > 0 : w > 0;
+              const alpha = mag > 0.02 ? Math.min(0.88, 0.08 + mag * (l === 2 ? 0.55 : 0.42)) : 0.045;
+              nctx.strokeStyle = isPos ? `rgba(34, 197, 94, ${alpha.toFixed(2)})` : `rgba(239, 68, 68, ${alpha.toFixed(2)})`;
+              nctx.lineWidth = mag > 0.35 ? (l === 2 ? 2.1 : 1.5) : 0.75;
+              nctx.beginPath(); nctx.moveTo(src[i].x, src[i].y); nctx.lineTo(dst[j].x, dst[j].y); nctx.stroke();
+            }
+          }
+        }
+      }
+
+      for (let l = 0; l < 4; l++) {
+        const arr = coords[l], maxAbs = Math.max(0.5, ...arr.map(p => Math.abs(p.val)));
+        for (let i = 0; i < arr.length; i++) {
+          const nd = arr[i], norm = Math.min(1, Math.abs(nd.val) / maxAbs);
+          if (l === 0) {
+            const sz = 10, active = nd.val > 0.05, isDanger = i < 3 && active;
+            nctx.fillStyle = isDanger ? '#ef4444' : active ? '#38bdf8' : '#131d2c';
+            nctx.fillRect(nd.x - sz / 2, nd.y - sz / 2, sz, sz);
+            nctx.strokeStyle = isDanger ? '#fca5a5' : active ? '#7dd3fc' : '#2e405b';
+            nctx.lineWidth = 1.5; nctx.strokeRect(nd.x - sz / 2, nd.y - sz / 2, sz, sz);
+            nctx.font = '600 10px "JetBrains Mono", monospace'; nctx.textAlign = 'right';
+            nctx.fillStyle = isDanger ? '#fca5a5' : active ? '#e2e8f0' : '#64748b';
+            nctx.fillText(`${nn.input_labels[i] || 'I' + i} ${nd.val.toFixed(2)}`, nd.x - 10, nd.y + 3.5);
+          } else if (l === 1 || l === 2) {
+            const sz = l === 1 ? 7 : 10, bright = nd.val > 0.01;
+            nctx.fillStyle = bright ? `rgba(56, 189, 248, ${(0.25 + norm * 0.75).toFixed(2)})` : '#0e1623';
+            nctx.fillRect(nd.x - sz / 2, nd.y - sz / 2, sz, sz);
+            nctx.strokeStyle = bright ? '#38bdf8' : '#233147'; nctx.lineWidth = 1;
+            nctx.strokeRect(nd.x - sz / 2, nd.y - sz / 2, sz, sz);
+          } else {
+            const sz = 18, isChosen = i === nn.chosen_action;
+            nctx.fillStyle = isChosen ? (nn.was_random ? '#f59e0b' : '#22c55e') : '#162133';
+            nctx.fillRect(nd.x - sz / 2, nd.y - sz / 2, sz, sz);
+            nctx.strokeStyle = isChosen ? (nn.was_random ? '#fde68a' : '#86efac') : '#334866';
+            nctx.lineWidth = isChosen ? 2.5 : 1.5; nctx.strokeRect(nd.x - sz / 2, nd.y - sz / 2, sz, sz);
+            nctx.font = '700 11px "JetBrains Mono", monospace'; nctx.textAlign = 'left';
+            nctx.fillStyle = isChosen ? (nn.was_random ? '#fcd34d' : '#4ade80') : '#94a3b8';
+            nctx.fillText(nn.action_labels[i], nd.x + 15, nd.y - 2);
+            nctx.fillStyle = nd.val >= 0 ? '#4ade80' : '#f87171';
+            nctx.fillText(`Q=${fmtSigned(nd.val, 2)}`, nd.x + 15, nd.y + 12);
+          }
+        }
+      }
+    }
+
+    nnCanvas.addEventListener('mousemove', (e) => {
+      if (!latestState || !nnNodes.length) return;
+      const rect = nnCanvas.getBoundingClientRect(), mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      let hit = null, bestD = 14;
+      for (const nd of nnNodes) { const d = Math.hypot(nd.x - mx, nd.y - my); if (d < bestD) { bestD = d; hit = nd; } }
+      if (!hit) { nnTooltip.style.display = 'none'; return; }
+      const nn = latestState.nn; let label = '', biasTxt = '';
+      if (hit.layer === 0) label = `INPUT[${hit.idx}] ${nn.input_labels[hit.idx]}`;
+      else if (hit.layer === 1) { label = `FC1·ReLU Neuron #${hit.idx}`; if (cachedWeights?.b1) biasTxt = ` · bias: ${fmtSigned(cachedWeights.b1[hit.idx], 3)}`; }
+      else if (hit.layer === 2) { label = `FC2·ReLU Neuron #${hit.idx}`; if (cachedWeights?.b2) biasTxt = ` · bias: ${fmtSigned(cachedWeights.b2[hit.idx], 3)}`; }
+      else { label = `Q-OUT[${hit.idx}] ${nn.action_labels[hit.idx]}`; if (cachedWeights?.b3) biasTxt = ` · bias: ${fmtSigned(cachedWeights.b3[hit.idx], 3)}`; }
+      nnTooltip.innerHTML = `<strong>${label}</strong><br/>Live Value: <span class="num-cyan">${fmtSigned(hit.val, 4)}</span>${biasTxt}`;
+      nnTooltip.style.display = 'block';
+      nnTooltip.style.left = `${Math.min(rect.width - 210, mx + 12)}px`;
+      nnTooltip.style.top = `${Math.max(8, my - 38)}px`;
+    });
+    nnCanvas.addEventListener('mouseleave', () => { nnTooltip.style.display = 'none'; });
+
+    function drawChart() {
+      if (!latestState) return;
+      const dpr = window.devicePixelRatio || 1, rect = chartCanvas.getBoundingClientRect();
+      const W = Math.max(300, Math.floor(rect.width)), H = Math.max(100, Math.floor(rect.height));
+      if (chartCanvas.width !== W * dpr || chartCanvas.height !== H * dpr) { chartCanvas.width = W * dpr; chartCanvas.height = H * dpr; }
+      cctx.setTransform(dpr, 0, 0, dpr, 0, 0); cctx.clearRect(0, 0, W, H);
+
+      const ch = latestState.chart, scores = ch.scores || [], avgs = ch.avgs || [], games = ch.games || [];
+      const padL = 34, padR = 14, padT = 12, padB = 20, pw = W - padL - padR, ph = H - padT - padB;
+      const maxY = Math.max(10, ...scores, ...avgs);
+      cctx.strokeStyle = '#182232'; cctx.lineWidth = 1; cctx.font = '600 10px "JetBrains Mono", monospace'; cctx.fillStyle = '#64748b'; cctx.textAlign = 'right';
+      for (let g = 0; g <= 3; g++) {
+        const y = padT + (g / 3) * ph;
+        cctx.beginPath(); cctx.moveTo(padL, y); cctx.lineTo(W - padR, y); cctx.stroke();
+        cctx.fillText(String(Math.round(maxY * (1 - g / 3))), padL - 6, y + 3);
+      }
+      if (scores.length === 0) {
+        cctx.textAlign = 'center'; cctx.fillStyle = '#475569';
+        cctx.fillText('Train games or click +50 GAMES to watch the neural network learn!', W / 2, H / 2 + 4);
+        return;
+      }
+      const xFor = (idx) => scores.length === 1 ? padL + pw / 2 : padL + (idx / (scores.length - 1)) * pw;
+      const yFor = (val) => padT + ph - (val / maxY) * ph;
+
+      cctx.strokeStyle = 'rgba(56, 189, 248, 0.38)'; cctx.lineWidth = 1.25; cctx.beginPath();
+      for (let i = 0; i < scores.length; i++) { const x = xFor(i), y = yFor(scores[i]); if (i === 0) cctx.moveTo(x, y); else cctx.lineTo(x, y); }
+      cctx.stroke();
+
+      cctx.strokeStyle = '#22c55e'; cctx.lineWidth = 2.4; cctx.beginPath();
+      for (let i = 0; i < avgs.length; i++) { const x = xFor(i), y = yFor(avgs[i]); if (i === 0) cctx.moveTo(x, y); else cctx.lineTo(x, y); }
+      cctx.stroke();
+
+      const activeG = latestState.stats.games_trained, maxG = games[games.length - 1] || 1;
+      if (activeG > 0 && activeG <= maxG) {
+        const mx = padL + (activeG / maxG) * pw;
+        cctx.strokeStyle = '#f59e0b'; cctx.lineWidth = 1.5; cctx.setLineDash([3, 3]);
+        cctx.beginPath(); cctx.moveTo(mx, padT); cctx.lineTo(mx, padT + ph); cctx.stroke(); cctx.setLineDash([]);
+      }
+      cctx.textAlign = 'left'; cctx.fillStyle = '#64748b'; cctx.fillText('G1', padL, H - 5);
+      cctx.textAlign = 'right'; cctx.fillText(`G${maxG}`, W - padR, H - 5);
+    }
+
+    function animLoop() {
+      appleAnimTick++;
+      if (latestState && (particles.length > 0 || crashFlash > 0 || appleAnimTick % 4 === 0)) drawSnakeBoard();
+      requestAnimationFrame(animLoop);
+    }
+
+    btnPlayPause.addEventListener('click', () => sendCmd({ cmd: 'toggle_run' }));
+    btnStep.addEventListener('click', () => sendCmd({ cmd: 'step' }));
+    btnTrainToggle.addEventListener('click', () => sendCmd({ cmd: 'set_train', value: !(latestState?.controls?.train_enabled ?? true) }));
+    btnSensors.addEventListener('click', () => { showSensors = !showSensors; btnSensors.textContent = showSensors ? '◎ SENSORS: ON' : '◎ SENSORS: OFF'; drawSnakeBoard(); });
+    btnReset.addEventListener('click', () => sendCmd({ cmd: 'reset' }));
+    btnSaveSnap.addEventListener('click', () => sendCmd({ cmd: 'save_checkpoint' }));
+    speedSlider.addEventListener('input', () => { const idx = Number(speedSlider.value); speedLabel.textContent = SPEED_LABELS[idx]; sendCmd({ cmd: 'set_speed', value: SPEED_STEPS[idx] }); });
+    lrSlider.addEventListener('input', () => { const idx = Number(lrSlider.value); lrLabel.textContent = LR_STEPS[idx].toFixed(4); sendCmd({ cmd: 'set_lr', value: LR_STEPS[idx] }); });
+    cpSlider.addEventListener('change', () => { const cp = checkpoints[Number(cpSlider.value)]; if (cp) sendCmd({ cmd: 'load_checkpoint', games: cp.games }); });
+    btnCpPrev.addEventListener('click', () => { const cp = checkpoints[Math.max(0, Number(cpSlider.value) - 1)]; if (cp) sendCmd({ cmd: 'load_checkpoint', games: cp.games }); });
+    btnCpNext.addEventListener('click', () => { const cp = checkpoints[Math.min(checkpoints.length - 1, Number(cpSlider.value) + 1)]; if (cp) sendCmd({ cmd: 'load_checkpoint', games: cp.games }); });
+    document.querySelectorAll('[data-burst]').forEach(btn => btn.addEventListener('click', () => sendCmd({ cmd: 'train_burst', games: Number(btn.getAttribute('data-burst')) })));
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && document.activeElement.tagName !== 'BUTTON') { e.preventDefault(); sendCmd({ cmd: 'toggle_run' }); }
+      else if (e.code === 'ArrowRight' && e.shiftKey) sendCmd({ cmd: 'step' });
+    });
+    window.addEventListener('resize', () => { drawNeuralNetwork(); drawChart(); });
+    connectWS();
+    requestAnimationFrame(animLoop);
+  </script>
+</body>
+</html>
